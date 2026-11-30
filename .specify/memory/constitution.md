@@ -1,50 +1,86 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT (temporal; eliminar antes de commitear)
+Version change: (plantilla sin rellenar) → 1.0.0
+Principios modificados: ninguno renombrado (adopción inicial; los 5 slots de la plantilla se rellenan)
+Secciones añadidas: Principios I–V, Restricciones del entorno local, Flujo de trabajo y calidad, Governance
+Secciones eliminadas: ninguna
+Plantillas dependientes: no modificadas (se leen en runtime)
+TODOs diferidos:
+  - TODO(CERT_DB26): confirmar en la matriz de certificación Oracle si DB 26 está certificada
+    para WCS 14.1.2 (la doc solo dice "aplican los requisitos existentes"). Validar por PoC.
+  - TODO(K3S_VERSION): fijar versión concreta de k3s/Rancher Desktop compatible con K8s 1.25–1.29.
+  - TODO(DB26_IMAGE): fijar imagen/tag exacto de Oracle Database 26 Free.
+-->
+# OWCS Local Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Documentación oficial como fuente de verdad
+Todo paso de instalación MUST derivar de la documentación oficial de Oracle WebCenter Sites
+14.1.2 on Kubernetes
+(https://docs.oracle.com/en/middleware/webcenter/sites/14.1.2/sites-kubernetes/index.html)
+y del repositorio `oracle/fmw-kubernetes`, citando la sección usada. Toda desviación (k3s,
+Oracle DB 26, dimensionado reducido, PV local) MUST marcarse `[PoC]` con su justificación.
+Parámetros desconocidos MUST marcarse como clarificación; no se inventan valores.
+Rationale: Oracle no documenta soporte para distribuciones locales; la trazabilidad evita
+configuraciones inventadas.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Versiones fijadas (NON-NEGOTIABLE)
+Las versiones MUST fijarse explícitamente y nunca usar `latest`:
+- WebCenter Sites 14.1.2.0.0 (imagen `container-registry.oracle.com/middleware/webcentersites`).
+- WebLogic Kubernetes Operator 4.2.9.
+- Kubernetes entre 1.25 y 1.29 (versión de k3s a fijar; ver TODO(K3S_VERSION)).
+- Helm 3.10.2 o superior.
+- Imágenes Oracle Linux 8/9 con JDK 17 o 21.
+Cambiar cualquier versión requiere enmienda documentada del plan.
+Rationale: el operador 4.2.9 y las versiones de K8s son los únicos combos soportados por Oracle.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Infraestructura como código reproducible
+Inputs (`create-domain-inputs.yaml`, values de Helm, manifiestos YAML) y scripts MUST estar
+versionados en git. El despliegue MUST poder repetirse desde cero con comandos documentados.
+Secretos (credenciales de dominio, RCU, registro Oracle) MUST NOT commitearse; se crean con
+`create-weblogic-credentials.sh` / `create-rcu-credentials.sh` o ficheros ignorados por git.
+Rationale: entorno local desechable y reconstruible; evitar fuga de credenciales.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Restricciones soportadas por Oracle
+El despliegue MUST respetar las limitaciones documentadas: modelo Domain on PV (no
+domain-in-image), solo clusters configurados (no dinámicos; tamaño máximo definido al crear el
+dominio), solo contenedores Linux, publishing vía NodePort y ingress Traefik o NGINX.
+Rationale: son los límites del producto; salirse invalida el soporte y la validez del PoC.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Verificación por fases
+Cada fase MUST tener un check observable antes de avanzar: clúster (`kubectl get nodes`),
+operador, base de datos + RCU, dominio (pods `Running/Ready`), ingress (respuesta HTTP) y
+`/sites/sitesconfigsetup`. Una fase fallida MUST resolverse o documentarse antes de la siguiente.
+Rationale: fallos tempranos en RCU o PV son difíciles de diagnosticar si se detectan tarde.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Restricciones del entorno local
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- **Plataforma**: Rancher Desktop / k3s sobre WSL2 en Windows. Equipo con 32 GB de RAM.
+- **Dimensionado `[PoC]`**: Admin Server 4 GB y 1 Managed Server con heap reducido, por debajo del
+  mínimo Oracle (2 Managed de 16 GB). Se acepta menor rendimiento; no es válido para producción.
+- **Almacenamiento `[PoC]`**: PV local (local-path/hostPath) en lugar de NFS; la doc de Oracle usa NFS.
+- **Base de datos**: Oracle Database 26 Free contenerizada dentro del clúster, solo dev/test
+  (Oracle exige DB externa estándar en producción). Su certificación para WCS 14.1.2 no está
+  confirmada: el PoC MUST validar la creación de esquemas RCU. Si falla, el fallback es
+  Oracle DB 19c o 23ai Free, previa enmienda.
+- **Red**: tras proxy corporativo, `http_proxy`, `https_proxy` y `no_proxy` MUST configurarse.
+- **Imágenes**: requieren login en container-registry.oracle.com y aceptación de licencia.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Flujo de trabajo y calidad
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Se sigue el ciclo Spec Kit: `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` →
+  `/speckit-implement`.
+- Cada cambio de configuración MUST quedar en git con mensaje descriptivo.
+- Todo plan MUST incluir un Constitution Check contra estos principios.
+- La documentación del proyecto se mantiene en español.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Esta constitución prevalece sobre otras prácticas del proyecto. Las enmiendas MUST hacerse con
+`/speckit-constitution`, documentando motivo y versión según semver: MAJOR para eliminar o
+redefinir principios de forma incompatible, MINOR para añadir principios o ampliar guía de forma
+material, PATCH para aclaraciones. Cada plan y revisión MUST verificar cumplimiento; las
+desviaciones se justifican por escrito y se marcan `[PoC]` cuando aplique.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
