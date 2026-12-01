@@ -1,0 +1,9 @@
+# Secretos locales (SC-006): nunca en git
+secrets/
+# Logs
+*.log
+# Ficheros generados por create-domain.sh / scripts
+domain.yaml
+out/
+# Preferencias locales (p. ej. ruta WORKDIR)
+config/*.local

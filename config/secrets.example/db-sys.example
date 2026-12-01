@@ -1,0 +1,3 @@
+# Copiar a secrets/db-sys y rellenar. NO commitear.
+# Contraseña de SYS/SYSTEM/PDBADMIN de Oracle DB Free (debe coincidir con sys_password de rcu-credentials).
+sys_password=

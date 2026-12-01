@@ -1,0 +1,52 @@
+# [PoC] Oracle DB 26 Free en pod (la doc oficial de WCS asume BD externa; DB 26 sin certificación confirmada, ver FR-005).
+# __DB_IMAGE__ y __DB_IMAGE_TAG__ los sustituye scripts/30-database.ps1 desde config/versions.env (nunca tag flotante).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: oracle-db
+  namespace: db-ns
+spec:
+  serviceName: oracle-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oracle-db
+  template:
+    metadata:
+      labels:
+        app: oracle-db
+    spec:
+      imagePullSecrets:
+        - name: ocr-pull-secret
+      securityContext:
+        fsGroup: 54321   # [PoC] uid/gid del usuario oracle en la imagen Free; verificar contra la imagen en T018
+      containers:
+        - name: oracle-db
+          image: __DB_IMAGE__:__DB_IMAGE_TAG__
+          ports:
+            - containerPort: 1521
+              name: sqlnet
+          env:
+            - name: ORACLE_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: db-sys-credentials
+                  key: password
+          volumeMounts:
+            - name: data
+              mountPath: /opt/oracle/oradata   # [PoC] ruta de datos de las imágenes Free; confirmar contra la imagen
+          resources:   # [PoC] memoria reducida; se ajusta en T029
+            requests:
+              memory: 2Gi
+            limits:
+              memory: 4Gi
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "/opt/oracle/checkDBStatus.sh"]   # [PoC] script de las imágenes Oracle; confirmar existencia en la imagen
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 60
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: oracle-db-pvc

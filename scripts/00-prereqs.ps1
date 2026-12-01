@@ -1,0 +1,87 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Valida prerrequisitos y clona oracle/fmw-kubernetes en WSL2 ($WORKDIR).
+.PARAMETER Proxy
+  URL del proxy corporativo (opcional). Aplica HTTP(S)_PROXY/NO_PROXY a la sesión (config/rancher-desktop.md, R-10).
+#>
+param([string]$Proxy)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\common.ps1')
+
+function Fail([string]$msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+
+$v = Read-VersionsEnv -Require @('HELM_MIN', 'FMW_K8S_REF')
+
+# --- Proxy (R-10) ---
+if ($Proxy) {
+    $noProxy = 'localhost,127.0.0.1,.svc,.cluster.local,10.42.0.0/16,10.43.0.0/16'
+    $env:HTTP_PROXY = $Proxy; $env:HTTPS_PROXY = $Proxy; $env:NO_PROXY = $noProxy
+    $env:http_proxy = $Proxy; $env:https_proxy = $Proxy; $env:no_proxy = $noProxy
+    Write-PocNote "Proxy aplicado a la sesión; NO_PROXY incluye .svc, .cluster.local y rangos pod/service por defecto de k3s" 'config/rancher-desktop.md, R-10'
+}
+
+# --- Herramientas ---
+foreach ($tool in 'kubectl', 'helm', 'git', 'wsl') {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Fail "No se encuentra '$tool' en PATH." }
+}
+Write-Host "OK herramientas: kubectl, helm, git, wsl"
+
+# helm >= HELM_MIN
+$helmOut = (& helm version --short) -join ' '
+$helmVer = ConvertTo-VersionObject $helmOut
+if (-not $helmVer) { Fail "No se pudo leer la versión de helm ('$helmOut')." }
+if ($helmVer -lt [version]$v['HELM_MIN']) { Fail "helm $helmVer < mínimo $($v['HELM_MIN'])." }
+Write-Host "OK helm $helmVer (mínimo $($v['HELM_MIN']))"
+
+# --- RAM y WSL2 ---
+$ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+# Un equipo de 32 GB reporta ~31.x GB físicos; se tolera hasta 30 GB.
+if ($ramGb -lt 30) { Fail "RAM física $ramGb GB < 32 GB requeridos." }
+Write-Host "OK RAM física $ramGb GB"
+
+$wslMb = [int](((& wsl.exe -e sh -c "awk '/MemTotal/ {print int(\$2/1024)}' /proc/meminfo") | Select-Object -First 1).Trim())
+if ($wslMb -lt 16000) {
+    Fail "WSL2 tiene $wslMb MB; se requieren >= 16 GB (ver config\rancher-desktop.md, .wslconfig)."
+}
+Write-Host "OK WSL2 con $wslMb MB asignados"
+
+# --- Login registro Oracle (FR-014) ---
+$registry = 'container-registry.oracle.com'
+$loggedIn = $false
+foreach ($cfg in @((Join-Path $env:USERPROFILE '.docker\config.json'), (Join-Path $env:USERPROFILE '.config\containers\auth.json'))) {
+    if ((Test-Path $cfg) -and ((Get-Content $cfg -Raw) -match [regex]::Escape($registry))) { $loggedIn = $true }
+}
+if (-not $loggedIn) {
+    Fail "Sin login a $registry. Ejecute 'docker login $registry' (o nerdctl) con una cuenta que haya aceptado la licencia de WebCenter Sites y Database Free."
+}
+Write-Host "OK login a $registry"
+
+# --- WORKDIR (ruta Linux en WSL2; no se asume valor) ---
+$work = Get-WorkDir
+if (-not $work) {
+    $work = Read-Host "Ruta Linux en WSL2 para WORKDIR (p. ej. /home/<usuario>/wcs)"
+    if (-not $work) { Fail "WORKDIR requerido." }
+    Set-Content -Path (Join-Path (Get-RepoRoot) 'config\workdir.local') -Value $work -Encoding ASCII
+}
+if (-not $work.StartsWith('/')) { Fail "WORKDIR debe ser una ruta Linux (empieza por '/'): '$work'." }
+$env:WORKDIR = $work
+Write-Host "OK WORKDIR=$work"
+
+# --- Clonar fmw-kubernetes en WSL2 (fuera del repo) ---
+$ref = $v['FMW_K8S_REF']
+$repoUrl = 'https://github.com/oracle/fmw-kubernetes.git'
+$refCheck = (& wsl.exe bash -lc "git ls-remote --exit-code $repoUrl '$ref' >/dev/null 2>&1; echo `$?") | Select-Object -First 1
+if ($refCheck.Trim() -ne '0') {
+    Fail "La ref '$ref' no existe en $repoUrl (o no hay acceso/proxy). Corrija FMW_K8S_REF en config\versions.env citando la doc oficial."
+}
+Invoke-Wsl "if [ -d fmw-kubernetes/.git ]; then echo 'fmw-kubernetes ya clonado'; else git -c core.autocrlf=false clone --branch '$ref' --depth 1 $repoUrl fmw-kubernetes; fi"
+
+$wcsDir = "$work/fmw-kubernetes/OracleWebCenterSites/kubernetes"
+$exists = (& wsl.exe bash -lc "test -d '$wcsDir' && echo yes || echo no") | Select-Object -First 1
+if ($exists.Trim() -ne 'yes') { Fail "No existe $wcsDir tras clonar (ref '$ref')." }
+Write-Host "OK $wcsDir"
+
+Write-Host "PASS prereqs: herramientas, recursos, login, WORKDIR y fmw-kubernetes listos"
+exit 0

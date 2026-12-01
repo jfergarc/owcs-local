@@ -1,0 +1,44 @@
+# Inputs de create-domain.sh (fmw-kubernetes/OracleWebCenterSites/kubernetes/create-wcsites-domain/domain-home-on-pv/).
+# Fuente: doc oficial "Create WebCenter Sites domain" (Domain on PV). 40-domain.ps1 avisa si faltan claves
+# respecto al fichero homónimo del clon.
+version: create-weblogic-sample-domain-inputs-v1
+domainUID: wcsitesinfra
+namespace: wcsites-ns
+domainHome: /u01/oracle/user_projects/domains/wcsitesinfra
+domainHomeSourceType: PersistentVolume
+
+# R-10: nombre completo del registro con tag fijado (versions.env: WCS_IMAGE_TAG). Nunca tag flotante.
+image: container-registry.oracle.com/middleware/webcentersites:14.1.2.0.0
+imagePullPolicy: IfNotPresent
+imagePullSecretName: ocr-pull-secret
+
+weblogicCredentialsSecretName: wcsitesinfra-weblogic-credentials
+rcuCredentialsSecret: wcsitesinfra-rcu-credentials
+
+adminServerName: AdminServer
+adminPort: 7001
+serverStartPolicy: IF_NEEDED
+
+# Cluster CONFIGURADO (no dinámico; constitución IV).
+clusterName: wcsites-cluster
+managedServerNameBase: wcsites-server
+managedServerPort: 7103
+initialManagedServerReplicas: 1
+# La doc oficial es inconsistente (5 en texto, 3 en tabla); fijado explícito y mínimo para 32 GB. [PoC]
+configuredManagedServerCount: 2
+
+# RCU. rcuDatabaseURL: formato host:puerto/servicio (R-05; el servicio se confirma en T021).
+rcuSchemaPrefix: WCS
+rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
+
+persistentVolumeClaimName: wcsitesinfra-domain-pvc
+domainPVMountPath: /u01/oracle/user_projects
+
+exposeAdminT3Channel: false
+exposeAdminNodePort: false
+includeServerOutInPodLog: true
+httpAccessLogInLogHome: true
+
+# [PoC] Dimensionado reducido por 32 GB de RAM (R-08). Oficial: 2 managed x 16 GB.
+# Heap Admin y Managed 4 GB máx. Valores definitivos por prueba en T029 (clarificación técnica, no de negocio).
+javaOptions: -Dweblogic.StdoutDebugEnabled=false -Xms2g -Xmx4g

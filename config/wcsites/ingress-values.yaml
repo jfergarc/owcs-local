@@ -1,0 +1,19 @@
+# Values del chart ingress-per-domain (fmw-kubernetes/OracleWebCenterSites/kubernetes/charts/ingress-per-domain).
+# Fuente: doc oficial "Configure an Ingress (Traefik)". 50-ingress.ps1 avisa si faltan claves vs. el values.yaml del clon.
+type: TRAEFIK
+tls: NONSSL
+
+# [PoC] Acceso por localhost sin host custom (spec, clarificación 2026-12-01): hostname vacío.
+# T035 valida que el chart acepta regla sin host; si no, usar 'localhost'.
+traefik:
+  hostname: ""
+
+# Datos del dominio (inputs del dominio, config/wcsites/create-domain-inputs.yaml).
+domainUID: wcsitesinfra
+wlsDomain:
+  adminServerName: AdminServer
+  adminServerPort: 7001
+  wcsitesClusterName: wcsites-cluster
+  wcsitesManagedServerPort: 7103
+
+# NodePort del servicio Traefik: lo fija 50-ingress.ps1 -Port (default de la doc: 30305). [PoC] Valor final cerrado en T035.

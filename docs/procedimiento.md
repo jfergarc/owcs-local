@@ -1,0 +1,132 @@
+# Procedimiento: WebCenter Sites 14c sobre Kubernetes local con Oracle DB 26
+
+Fuente oficial: [WebCenter Sites on Kubernetes 14.1.2](https://docs.oracle.com/en/middleware/webcenter/sites/14.1.2/sites-kubernetes/index.html) y repo `oracle/fmw-kubernetes` (`OracleWebCenterSites/kubernetes`).
+
+**Leyenda**: `[PoC]` = desviación de la doc oficial o punto sin respaldo oficial, con su justificación. "Clarificación" = valor a definir; no se inventa.
+
+Todos los comandos se ejecutan desde la raíz del repo en PowerShell 5.1, salvo indicación. Los secretos viven en `secrets/` (no versionado). Cada script de fase invoca su check al final (`scripts/verify/check-<fase>.ps1`, salida `PASS|FAIL <fase>: <detalle>`).
+
+> **Estado de validación**: los scripts se han analizado sintácticamente, pero **no se han ejecutado contra un clúster**. Los puntos marcados "se confirma en Tnnn" requieren ejecución real.
+
+## Prerrequisitos y proxy
+
+1. Windows 11, 32 GB RAM, WSL2 con 16–20 GB (`.wslconfig`), Rancher Desktop con K8s 1.29.x, `kubectl`, `helm` ≥ 3.10.2, `git`. Ver [`config/rancher-desktop.md`](../config/rancher-desktop.md).
+2. Login al registro Oracle: `docker login container-registry.oracle.com` (o `nerdctl`). Requiere cuenta Oracle y aceptar la licencia de las imágenes *WebCenter Sites* y *Database Free*. (Doc oficial: "Prepare your environment — Oracle Container Registry".)
+3. Secretos: copiar cada plantilla de `config/secrets.example/` a `secrets/<nombre>` (sin `.example`) y rellenar. Ver el README de esa carpeta.
+4. `scripts/00-prereqs.ps1 [-Proxy http://host:puerto]`:
+   - valida herramientas, RAM, memoria de WSL2 y login al registro;
+   - pide `WORKDIR` (ruta **Linux dentro de WSL2**, p. ej. `/home/<usuario>/wcs`; no se asume valor) y lo guarda en `config/workdir.local` (ignorado por git);
+   - clona `oracle/fmw-kubernetes` en `$WORKDIR/fmw-kubernetes` con la ref `FMW_K8S_REF` (`release/24.4.3`, `[PoC]`: alineada con la doc 24.4.3; el script falla si la ref no existe).
+5. `[PoC]` `WORKDIR` es ruta WSL2 (no `/mnt/c`) para conservar permisos de ejecución de los `.sh` y finales de línea LF.
+6. Proxy: `NO_PROXY` debe incluir `.svc`, `.cluster.local` y los rangos de pod/service (k3s por defecto `10.42.0.0/16`, `10.43.0.0/16`).
+
+## Cluster
+
+- Rancher Desktop con Kubernetes **1.29.x ≥ 1.29.1** (Oracle soporta 1.25.0+ … 1.29.1+). `[PoC]` Oracle no documenta k3s.
+- El patch exacto se fija en `config/versions.env` (`K3S_VERSION`) — **pendiente T010** (elegir la 1.29.x más reciente disponible en la instalación y verificar con `kubectl version`; no se inventa).
+- `scripts/10-cluster.ps1` verifica contra `versions.env` y ejecuta `check-cluster.ps1` (nodo `Ready`, K8s ∈ 1.25–1.29 y = `K3S_VERSION`, helm ≥ mínimo).
+
+## Operador
+
+Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
+
+`scripts/20-operator.ps1`: crea `operator-ns` y `wcsites-ns` (label `weblogic-operator=enabled`), ServiceAccount `operator-sa`, y `helm upgrade --install weblogic-operator weblogic-operator/weblogic-operator --version 4.2.9 -n operator-ns --set serviceAccount=operator-sa --set "domainNamespaces={wcsites-ns}"`. Check: release 4.2.9, pod `Running/Ready`, imagen tag 4.2.9.
+
+## Base de datos
+
+`[PoC]` La doc oficial asume una BD Oracle externa; aquí Oracle DB 26 Free corre como StatefulSet en `db-ns` con PVC `local-path` (FR-003). La certificación de DB 26 con WCS 14.1.2 **no está confirmada** (la doc solo dice que aplican los requisitos existentes) y se valida con RCU real.
+
+1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` — **pendiente T017** (verificar el tag exacto de la serie 26 en `container-registry.oracle.com/database/free`; nunca `latest`; si no existe, parar y registrar clarificación + activar fallback).
+2. `scripts/30-database.ps1 [-SkipRcuValidation]`:
+   - exige `secrets/db-sys`, `secrets/rcu-credentials`, `secrets/registry-credentials`;
+   - crea `ocr-pull-secret` en `db-ns` y `wcsites-ns`, `db-sys-credentials` en `db-ns` y `wcsitesinfra-rcu-credentials` en `wcsites-ns` (con `create-rcu-credentials.sh` oficial). Ningún valor se imprime;
+   - aplica `config/db/` (imagen sustituida desde `versions.env`) y espera `Ready`;
+   - ejecuta `check-database.ps1` (pod Ready, PVC `Bound`, SQL OK, imagen con tag fijado, y salvo `-SkipRcuValidation` la validación RCU de `scripts/lib/rcu-validate.ps1`).
+3. Orden recomendado: `30-database.ps1 -SkipRcuValidation` → confirmar servicio/PDB real (**T021**; por defecto `FREEPDB1` en imágenes Free, `[PoC]`) → `rcu-validate` (**T022/T023**).
+4. Formato `rcuDatabaseURL`: `oracle-db.db-ns.svc.cluster.local:1521/<servicio>` (servicio por confirmar en T021).
+
+### Registro de compatibilidad DB 26
+
+<!-- rcu-validate.ps1 inserta aquí cada resultado (PASS/FAIL) con fecha. -->
+
+### Fallback FR-005 (si RCU falla en DB 26)
+
+| Situación | Acción | Requisito |
+|-----------|--------|-----------|
+| No existe tag de DB 26 Free accesible | Parar; registrar clarificación | No inventar tag |
+| RCU de validación falla con DB 26 | Registrar error aquí, marcar `[PoC]` | FR-005 |
+| Fallback elegido | DB 19c o 23ai Free | **Previa enmienda** de la constitución (principio II) |
+| Tras enmienda | Actualizar `DB_IMAGE`/`DB_IMAGE_TAG`, repetir T017–T023 | — |
+
+## Dominio
+
+Fuente: doc oficial "Create WebCenter Sites domain" (Domain on PV). Inputs versionados en `config/wcsites/`.
+
+`scripts/40-domain.ps1`:
+
+1. Precondición: `check-database` (sin RCU de validación) en PASS. Coherencia: `image` de los inputs debe coincidir con `versions.env`.
+2. Secreto de WebLogic con `create-weblogic-credentials.sh` (lee `secrets/weblogic-credentials`).
+3. Copia los inputs al `$WORKDIR/inputs` (WSL2) y avisa de claves del fichero oficial que no estén en los nuestros (revisar contra el clon).
+4. PV/PVC con `create-pv-pvc.sh`. `[PoC]` HOST_PATH local en vez de NFS; tamaño reducido (oficial ≥ 250 GB) — **valor final en T029**.
+5. Permisos: un pod auxiliar como root hace `chown -R 1000:0` en el volumen (usuario `oracle`, uid 1000; R-06). Idempotente.
+6. `create-domain.sh` (job RCU + domain home en el PV) y `kubectl apply` de `domain.yaml` generado y `wcs-services.yaml`.
+7. Espera Admin y managed `1/1 Running` y ejecuta `check-domain.ps1`: Domain `Available`, `domainHomeSourceType=PersistentVolume`, cluster `wcsites-cluster` **configurado** (sin `<dynamic-servers>`), ≥ 7 esquemas con prefijo `WCS`.
+
+Dimensionado `[PoC]` (R-08): Admin y Managed con heap máx. 4 GB (`javaOptions`), 1 managed, `configuredManagedServerCount: 2` (la doc es inconsistente: 5 en texto, 3 en tabla). Valores definitivos de heap/requests/PV: **T029**.
+
+Síntoma de falta de memoria: pods `OOMKilled`/`Evicted` o managed que no arranca (`kubectl -n wcsites-ns describe pod …`). Ajuste: bajar heap en `javaOptions`, subir `memory` en `.wslconfig`, o reducir la memoria de la BD (`config/db/30-statefulset.yaml`).
+
+### Reinicio de un pod y datos (US2.2) — pendiente de ejecución (T030)
+
+```powershell
+kubectl -n wcsites-ns delete pod <pod-managed>     # el operador lo recrea
+kubectl -n wcsites-ns get pods -w                  # esperar 1/1 Running
+./scripts/verify/check-domain.ps1
+```
+
+PV perdido/corrupto: síntomas `pv-perms-fix` en `Failed`, `create-domain` que falla al encontrar `domainHome` inconsistente, o el Admin que no arranca por `config.xml` ausente. Acción: limpieza (ver "Limpieza") y recrear.
+
+## Ingress
+
+Fuente: doc oficial "Configure an Ingress (Traefik)" + chart `ingress-per-domain` (R-07).
+
+`scripts/50-ingress.ps1 -Port <n> [-UseK3sTraefik]`:
+
+- Si Rancher Desktop tiene Traefik activo en `kube-system`, el script se detiene con las dos opciones (desactivarlo en Preferences, o `-UseK3sTraefik`). `[PoC]` evita choque de CRDs.
+- Instala Traefik por Helm (ns `traefik`, `NodePort`). **Pendiente T034/T035**: fijar `TRAEFIK_CHART_VERSION` en `versions.env` (Traefik ≥ 2.2.1 según doc) y validar que Rancher Desktop expone el NodePort en `localhost` y que el chart acepta regla sin host.
+- Instala `ingress-per-domain` con `config/wcsites/ingress-values.yaml` (NONSSL, sin hostname).
+- Check `ingress`: `curl http://localhost:<puerto>/console` y `/sites/sitesconfigsetup` con 200/302.
+
+Puerto por defecto de la doc: 30305 `[PoC]` (valor final en T035).
+
+## Configuración de Sites
+
+Guía manual en [`scripts/60-sites-config.md`](../scripts/60-sites-config.md) (`sitesconfigsetup`, reinicio del managed con N=1, `cookieserver.validnames=JSESSIONID,sticky`, login, contenido de prueba). Check: `scripts/verify/check-sites-config.ps1 -Port <n>` (confirmaciones + `curl /sites/` + tiempo SC-004).
+
+## Limpieza
+
+`scripts/clean.ps1 -Level Partial|Total [-Force]` (Total pide escribir `BORRAR TODO` o `-Force`).
+
+| Nivel | Elimina | Conserva |
+|-------|---------|----------|
+| Partial | Domain/Cluster, jobs, release `<uid>-ingress`, Traefik y su ns | `db-ns`, PVC de BD, PV/PVC de dominio, operador |
+| Total | Todo lo anterior + operador, PV/PVC, datos hostPath, namespaces | nada |
+
+`check-clean.ps1 -Level` verifica el estado residual al terminar.
+
+> **Pendiente (R-11 / T039)**: re-crear el dominio tras `Partial` choca con esquemas RCU y `domainHome` existentes. La semántica (vaciar `domainHome` + `rcu -dropRepository`, o que `Partial` no soporte recreación directa) requiere decisión del usuario (`/speckit-clarify`); mientras tanto `Partial` no garantiza que `40-domain.ps1` pueda repetirse sobre los restos.
+
+## Reinicio del equipo / WSL2
+
+Tras reiniciar: Rancher Desktop arranca k3s; el StatefulSet de la BD y el operador vuelven solos; el dominio vuelve a `Ready` cuando la BD responde (el operador reintenta; R-12). Orden: esperar BD `Ready` antes de esperar el dominio.
+
+Persistencia (FR-003) con centinela:
+
+```powershell
+./scripts/verify/check-all.ps1 -Seed          # antes de reiniciar: inserta un registro en la BD
+# reiniciar equipo / WSL2, esperar a que los pods estén Ready
+./scripts/verify/check-all.ps1 -VerifySeed    # comprueba que el registro sigue
+./scripts/verify/check-all.ps1 -Port <n>      # checks 1-5 (SC-003)
+```
+
+Reconstrucción completa: `clean.ps1 -Level Total` → `00-prereqs` → `10-cluster` → `20-operator` → `30-database` → `40-domain` → `50-ingress -Port <n>` → seguir `60-sites-config.md`. Tiempo objetivo ≤ 4 h sin descargas (SC-001) — **medición pendiente (T043)**.

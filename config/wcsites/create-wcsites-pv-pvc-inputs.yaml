@@ -1,0 +1,14 @@
+# Inputs de create-pv-pvc.sh (fmw-kubernetes/OracleWebCenterSites/kubernetes/create-weblogic-domain-pv-pvc/).
+# Fuente: doc oficial "Prepare the environment / Create PV and PVC" (R-06). 40-domain.ps1 avisa si faltan claves
+# respecto al fichero homónimo del clon (esas claves deben revisarse contra la versión clonada).
+#
+# [PoC] Doc oficial: almacenamiento NFS y >= 250 GB. Aquí: HOST_PATH local en el nodo de Rancher Desktop y tamaño reducido.
+# TODO(clarificación): tamaño y ruta definitivos se cierran en T029; no se inventan valores finales.
+version: create-weblogic-sample-domain-pv-pvc-inputs-v1
+baseName: domain
+domainUID: wcsitesinfra
+namespace: wcsites-ns
+weblogicDomainStorageType: HOST_PATH            # [PoC] oficial: NFS
+weblogicDomainStoragePath: /var/lib/wcsites/domain   # [PoC] ruta en el nodo; permisos uid 1000 se corrigen en 40-domain.ps1
+weblogicDomainStorageReclaimPolicy: Retain
+weblogicDomainStorageSize: 10Gi                 # TODO(T029): ajustar (oficial >= 250Gi)

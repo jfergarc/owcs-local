@@ -1,0 +1,14 @@
+# [PoC] Persistencia local con StorageClass local-path de k3s (doc oficial usa BD externa estándar). FR-003.
+# TODO(clarificación): tamaño a fijar en T029 por prueba; no se inventa valor definitivo.
+# El valor inicial es un mínimo de arranque, sujeto a T029.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: oracle-db-pvc
+  namespace: db-ns
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi   # TODO(T029): ajustar
