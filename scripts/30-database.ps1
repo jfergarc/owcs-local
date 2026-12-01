@@ -41,7 +41,7 @@ try {
 
     # Secret RCU en wcsites-ns con el script oficial (genera <domainUID>-rcu-credentials)
     $rcuScript = Find-WcsScript 'create-rcu-credentials.sh'
-    # Idempotencia: el script oficial falla si el secret ya existe; se recrea con los valores actuales de secretscu-credentials.
+    # Idempotencia: el script oficial falla si el secret ya existe; se recrea con los valores actuales de secrets/rcu-credentials.
     Invoke-Quiet kubectl -n $wcNs delete secret "$($v['DOMAIN_UID'])-rcu-credentials" --ignore-not-found | Out-Null
     $cmd = "'{0}' -u {1} -p {2} -a {3} -q {4} -d {5} -n {6}" -f $rcuScript,
         (ConvertTo-ShSingle (Get-SecretValue $rcu 'username' 'rcu-credentials')),
