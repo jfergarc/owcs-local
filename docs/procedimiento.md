@@ -36,7 +36,7 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 
 `[PoC]` La doc oficial asume una BD Oracle externa; aquí Oracle DB 26 Free corre como StatefulSet en `db-ns` con PVC `local-path` (FR-003). La certificación de DB 26 con WCS 14.1.2 **no está confirmada** (la doc solo dice que aplican los requisitos existentes) y se valida con RCU real.
 
-1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` = `23.26.4.0` (**cerrado T017, 2026-12-01**). Oracle AI Database 26ai Free se publica en el registro con versionado `23.26.x`; no existe tag `26.x`. Es el último tag no-lite de la serie; nunca `latest`. `[PoC]` interpretación de "serie 26"; certificación con WCS 14.1.2 pendiente (T023).
+1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` = `23.6.0.0` (**fallback FR-005 activado 2026-12-01**; antes `23.26.4.0`, rechazada por RCU, ver Registro de compatibilidad). T017 había fijado `23.26.4.0`: Oracle AI Database 26ai Free se publica con versionado `23.26.x` (no existe tag `26.x`). Oracle AI Database 26ai Free se publica en el registro con versionado `23.26.x`; no existe tag `26.x`. Es el último tag no-lite de la serie; nunca `latest`. `[PoC]` interpretación de "serie 26"; certificación con WCS 14.1.2 pendiente (T023).
 2. `scripts/30-database.ps1 [-SkipRcuValidation]`:
    - exige `secrets/db-sys`, `secrets/rcu-credentials`, `secrets/registry-credentials`;
    - crea `ocr-pull-secret` en `db-ns` y `wcsites-ns`, `db-sys-credentials` en `db-ns` y `wcsitesinfra-rcu-credentials` en `wcsites-ns` (con `create-rcu-credentials.sh` oficial). Ningún valor se imprime;

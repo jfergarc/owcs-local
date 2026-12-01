@@ -1,6 +1,6 @@
 <!--
 SYNC IMPACT REPORT (temporal; eliminar antes de commitear)
-Version change: (plantilla sin rellenar) → 1.0.0
+Version change: (plantilla sin rellenar) → 1.0.0 → 1.0.1 (2026-12-01: fallback FR-005 activado)
 Principios modificados: ninguno renombrado (adopción inicial; los 5 slots de la plantilla se rellenan)
 Secciones añadidas: Principios I–V, Restricciones del entorno local, Flujo de trabajo y calidad, Governance
 Secciones eliminadas: ninguna
@@ -9,7 +9,9 @@ TODOs diferidos:
   - TODO(CERT_DB26): confirmar en la matriz de certificación Oracle si DB 26 está certificada
     para WCS 14.1.2 (la doc solo dice "aplican los requisitos existentes"). Validar por PoC.
   - TODO(K3S_VERSION): fijar versión concreta de k3s/Rancher Desktop compatible con K8s 1.25–1.29.
-  - TODO(DB26_IMAGE): fijar imagen/tag exacto de Oracle Database 26 Free.
+  - TODO(DB26_IMAGE): CERRADO como fallback (1.0.1). El RCU de la imagen WCS 14.1.2 rechazó Oracle AI Database 26ai Free
+    23.26.4.0 ("not certified... FMW 14c requires Oracle Database 23ai (23.4) or higher"; log en docs/procedimiento.md).
+    Se fija Oracle Database 23ai Free 23.6.0.0 [PoC]. TODO(CERT_DB26) queda resuelto como NO certificada en RCU.
 -->
 # OWCS Local Constitution
 
@@ -31,6 +33,7 @@ Las versiones MUST fijarse explícitamente y nunca usar `latest`:
 - WebLogic Kubernetes Operator 4.2.9.
 - Kubernetes entre 1.25 y 1.29 (versión de k3s a fijar; ver TODO(K3S_VERSION)).
 - Helm 3.10.2 o superior.
+- Base de datos: Oracle Database 23ai Free `23.6.0.0` (`container-registry.oracle.com/database/free`) `[PoC]`. Fallback FR-005 activado el 2026-12-01: el RCU de la imagen WCS 14.1.2 rechaza 26ai Free (23.26.4.0). Mínimo exigido por FMW 14c: 23ai (23.4).
 - Imágenes Oracle Linux 8/9 con JDK 17 o 21.
 Cambiar cualquier versión requiere enmienda documentada del plan.
 Rationale: el operador 4.2.9 y las versiones de K8s son los únicos combos soportados por Oracle.
@@ -83,4 +86,4 @@ redefinir principios de forma incompatible, MINOR para añadir principios o ampl
 material, PATCH para aclaraciones. Cada plan y revisión MUST verificar cumplimiento; las
 desviaciones se justifican por escrito y se marcan `[PoC]` cuando aplique.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.0.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
