@@ -72,16 +72,21 @@ rcuSchemaPrefix: WCS
 rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
 rcuCredentialsSecret: wcsitesinfra-rcu-credentials
 
-# [PoC] Balanceador: cerrado en T035/T036 (2026-12-01). Estas claves se graban en la config de WCS
-# (oracle.wcsites.hostname/portnumber) y las usa el asistente sitesconfigsetup, que hace sus
-# comprobaciones DESDE DENTRO del pod: con 'localhost' apuntaba al loopback del propio pod y fallaban
-# HelloCS/Ping DB/DB Permissions (Connection refused). El nombre debe resolver en el cluster y llevar a
-# Traefik, de ahi el FQDN del Service de k3s (verificado: /sites/version.jsp responde 200).
-loadBalancerHostName: traefik.kube-system.svc.cluster.local
+# [PoC] Balanceador: cerrado en T035/T036 (2026-12-01, decision del usuario). Estas claves se graban en la
+# config de WCS (oracle.wcsites.hostname/portnumber) y las usa el asistente sitesconfigsetup, que hace
+# sus comprobaciones DESDE DENTRO del pod: 'localhost' apunta al loopback del pod y esas comprobaciones
+# fallan (HelloCS/Ping DB/DB Permissions: Connection refused). Con 'traefik.kube-system.svc.cluster.local'
+# pasan, pero las URLs absolutas que genera WCS dejan de abrir en el navegador de Windows sin una entrada
+# en el fichero hosts. Decision: 'localhost' + 80 (acceso por localhost, como pide la spec), asumiendo que
+# las llamadas del propio servidor a su URL publica no funcionaran; el registro de servicios de CAS es un
+# comodin, asi que el login no se ve afectado. Reversible: volver a poner el FQDN y reiniciar el managed.
+loadBalancerHostName: localhost
 loadBalancerPortNumber: 80
 loadBalancerProtocol: http
 # Legal: traefik | nginx
 loadBalancerType: traefik
 
-# Sites de ejemplo: no se instalan.
-sitesSamples: false
+# Sites de ejemplo: SI se instalan. Decision del usuario (2026-12-01), desviacion de FR-009 (pedia sin ejemplos):
+# esa clave alimenta las tres banderas del script oficial (fsii, avisports y Samples); el asistente
+# sitesconfigsetup confirmo las tres en true.
+sitesSamples: true
