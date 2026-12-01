@@ -77,9 +77,12 @@ rcuCredentialsSecret: wcsitesinfra-rcu-credentials
 # sus comprobaciones DESDE DENTRO del pod: 'localhost' apunta al loopback del pod y esas comprobaciones
 # fallan (HelloCS/Ping DB/DB Permissions: Connection refused). Con 'traefik.kube-system.svc.cluster.local'
 # pasan, pero las URLs absolutas que genera WCS dejan de abrir en el navegador de Windows sin una entrada
-# en el fichero hosts. Decision: 'localhost' + 80 (acceso por localhost, como pide la spec), asumiendo que
-# las llamadas del propio servidor a su URL publica no funcionaran; el registro de servicios de CAS es un
-# comodin, asi que el login no se ve afectado. Reversible: volver a poner el FQDN y reiniciar el managed.
+# en el fichero hosts. Decision: 'localhost' + 80 (acceso por localhost, como pide la spec).
+# Correccion posterior (T049, 2026-12-01): la suposicion de que 'las llamadas del propio servidor a su URL
+# publica no funcionaran' SI afectaba al login: el filtro CAS de WEM valida el ticket contra el CAS interno
+# (wcsites.cas.internal.url, derivada de estas claves) en una llamada servidor-a-servidor y el bucle de
+# redirecciones era el sintoma. Se mantiene 'localhost' aqui (CAS publico, navegador) y el initContainer
+# server-config-update reescribe el CAS INTERNO al propio pod: ver domain-initcontainer-patch.yaml.tmpl.
 loadBalancerHostName: localhost
 loadBalancerPortNumber: 80
 loadBalancerProtocol: http

@@ -143,11 +143,32 @@ Lo resuelve `40-domain.ps1`, que **inyecta el initContainer** en el `Domain` (`s
 
 **El host del balanceador debe ser resoluble DENTRO del pod.** El asistente comprueba desde el propio servidor gestionado, así que `localhost` apunta a su loopback (Connection refused = los 3 FAIL); con `traefik.kube-system.svc.cluster.local` (Service de Traefik de k3s) pasan, verificado con `/sites/version.jsp` = 200.
 
-**Decisión del usuario (2026-12-01): usar `localhost:80`** (acceso por localhost, como pide la spec), asumiendo que las llamadas del propio servidor a su URL pública no funcionarán. El registro de servicios de CAS es un comodín (`(?:^(http?|https?|imaps?)://.*)|[*]`, en `config/services/oracle-10000001.json`), así que el login no se ve afectado. Para volver a la configuración fiel al diseño (nombre de balanceador resoluble dentro y fuera del clúster) basta poner el FQDN en los inputs y en el JSON de abajo, reiniciar el managed y añadir la entrada `hosts` que se indica.
+**Decisión del usuario (2026-12-01): usar `localhost:80`** (acceso por localhost, como pide la spec). El registro de servicios de CAS es un comodín (`(?:^(http?|https?|imaps?)://.*)|[*]`, en `config/services/oracle-10000001.json`). El CAS **interno** (validación servidor-a-servidor del ticket) se corrige aparte en T049 (ver más abajo): con `localhost` a secas el login entraba en bucle de redirecciones.
 
 `[PoC]` **Cambiar el host NO basta con editar el `.ini`**: el runtime de WCS lee `config/fmwconfig/wcsconfig/wcs_properties.json`, que el asistente genera con el host grabado en **18 claves** (`oracle.wcsites.hostname`, URL del servidor CAS, el servicio CAS `…/sites/*`, la URL de `ContentServer`, etc.). Hay que sustituirlo también ahí (hay copias en `shared/` y en `config/fmwconfig/servers/<servidor>/config/`; en este entorno esas dos ya estaban correctas). Síntoma si solo se toca el `.ini`: el redirect de `/sites/wem/…` sigue apuntando al host antiguo.
 
 `[PoC]` **Sitios de ejemplo**: el usuario decidió **instalarlos** (2026-12-01), desviación de FR-009 (que pedía sin ejemplos). `sitesSamples: true` en `config/wcsites/create-domain-inputs.yaml` alimenta las tres banderas del script oficial (`fsii`, `avisports`, `Samples`); el asistente confirmó las tres.
+
+### Login en bucle (`ERR_TOO_MANY_REDIRECTS`): CAS interno (T049, 2026-12-01)
+
+Síntoma: tras autenticarse en `/cas/login`, el navegador vuelve a `/sites/wem/fatwire/wem/Welcome?ticket=ST-…` y encadena redirecciones hasta `ERR_TOO_MANY_REDIRECTS`.
+
+Causa raíz (verificada en el log del managed, `…/servers/<servidor>/config/logs/cas_stacktrace.log`):
+
+1. `server-config-update.sh` fija `oracle.wcsites.cas.hostnameLocal`/`portnumberLocal` a partir de `loadBalancerHostName`/`PortNumber` (`localhost`/`80`).
+2. El bootstrap de WCS sustituye esos valores en `wcsites.cas.internal.url` (`sites-bootstrap-config.xml`: `@cas_internal_host@` ← `Variables.oracle.wcsites.cas.hostnameLocal`, `@cas_internal_port@` ← `Variables.oracle.wcsites.cas.portnumberLocal`) → `http://localhost:80/cas`.
+3. El filtro CAS de WEM (`com.fatwire.wem.sso.cas.filter.CASFilter`, que lee `wcsites.cas.host`/`port`/`internal.url` en `com.fatwire.wem.sso.cas.conf.CASConfig`) **valida el ticket con una llamada servidor-a-servidor** a `http://localhost:80/cas/proxyValidate` desde dentro del pod, donde el puerto 80 no escucha: `org.jasig.cas.client.util.CommonUtils` → `java.net.ConnectException: … 'localhost', port: '80'`.
+4. La validación falla, el filtro responde con un redirect a `/cas/login` (log: `Ticket ST-… is already validated or CAS is not avalilable`) y CAS, que conserva la sesión (`TGT`), emite otro ticket: bucle infinito.
+
+Corrección `[PoC]`: el CAS **interno** apunta al propio pod (el CAS va en el propio servidor gestionado, `cas.server.name=http://<pod>:7103`), sin tocar el CAS **público** (`oracle.wcsites.cas.hostname`/`portnumber` = `localhost:80`), que es el que usa el navegador. Lo hace el propio initContainer `server-config-update` (tras el script oficial, cada arranque):
+
+```bash
+oracle.wcsites.cas.hostnameLocal   = <pod>      # = $HOSTNAME del pod
+oracle.wcsites.cas.portnumberLocal = 7103       # managedServerPort
+wcsites.cas.internal.url           = http://<pod>:7103/cas   # en wcsconfig y en shared/wcs_properties.json
+```
+
+Verificado 2026-12-01: login CAS + `Welcome` = **200** (9.2 KB, título `Oracle WebCenter Sites`) y `cas_stacktrace.log` vacío después. `[PoC]` con N=1 managed el CAS del propio pod es el que emite el ticket; con varios servidores gestionados hay que validar contra el nodo que lo emitió (registry de tickets por nodo).
 
 `[PoC]` Pendiente de la ref clonada: `server-config-update.sh` invoca `python` para configurar los puertos de caché (`SITES_CACHE_PORTS`) y en la imagen no existe (`python: command not found`); y no sustituye `@context-path@` ni `@username@`/`@password@` en `cas.properties`, ni los marcadores de `auth-wls/SSOConfig.xml` y `auth-idcs/SSOConfig.xml` (solo aplican con SSO). Ninguno de esos huecos afecta al flujo de la spec (sin SSO), pero quedan registrados.
 

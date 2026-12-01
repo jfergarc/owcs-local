@@ -109,20 +109,26 @@ spec:
     # clonada no surte efecto: sin el, server-config-update.sh no corre y quedan sin sustituir los
     # marcadores @hostname@/@portnumber@/... de cas.properties y customBeans.xml, ademas de
     # wcs_properties_bootstrap.ini. El asistente sitesconfigsetup falla entonces (HelloCS/Ping DB).
-    # El script oficial es idempotente (se salta el trabajo si existe updated.txt).
+    # El script oficial es idempotente (se salta el trabajo si existe updated.txt); tras el, el propio
+    # initContainer fija el CAS interno al propio pod (T049) para que la validacion de tickets no acabe
+    # en bucle de redirecciones.
     $patch = Join-Path (Get-RepoRoot) 'out\domain-initcontainer-patch.yaml'
     $domCfg = @{}
     foreach ($line in Get-Content $domInputs) {
         if ($line -match '^([A-Za-z0-9_]+):\s*(\S.*)$') { $domCfg[$Matches[1]] = $Matches[2].Trim() }
     }
+    # Get-RenderedYaml sustituye __CLAVE__ por Tokens[CLAVE]: las claves van SIN los guiones bajos.
     $tk = @{
-        __IMAGE__       = $expectedImage
-        __DOMAIN_UID__  = $uid
-        __ADMIN_NAME__  = $domCfg['adminServerName']
-        __DOMAIN_HOME__ = $domCfg['domainHome']
+        IMAGE               = $expectedImage
+        DOMAIN_UID          = $uid
+        ADMIN_NAME          = $domCfg['adminServerName']
+        DOMAIN_HOME         = $domCfg['domainHome']
+        MANAGED_SERVER_PORT = $domCfg['managedServerPort']
     }
-    Get-RenderedYaml (Join-Path (Get-RepoRoot) 'config\wcsites\domain-initcontainer-patch.yaml.tmpl') $tk |
-        Set-Content -Path $patch -Encoding ASCII
+    $rendered = Get-RenderedYaml (Join-Path (Get-RepoRoot) 'config\wcsites\domain-initcontainer-patch.yaml.tmpl') $tk
+    # Guarda: un token sin sustituir dejaria el initContainer con una imagen o una ruta invalidas y el pod no arrancaria.
+    if ($rendered -match '__[A-Z][A-Z0-9_]*__') { throw "domain-initcontainer-patch.yaml: token sin sustituir ($($Matches[0])); revisar los Tokens de 40-domain.ps1." }
+    $rendered | Set-Content -Path $patch -Encoding ASCII
     Write-PocNote 'initContainer server-config-update anadido al Domain (el domain.yaml generado no lo trae)' 'create-domain.sh / R-09'
     Invoke-Wsl "kubectl -n $ns patch domain $uid --type merge --patch-file '$(ConvertTo-WslPath $patch)'"
 

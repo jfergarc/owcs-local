@@ -11,7 +11,42 @@ spec:
         value: __DOMAIN_UID__
       - name: ADMIN_SERVER_NAME
         value: __ADMIN_NAME__
-      command: ["bash", "-c", "__DOMAIN_HOME__/server-config-update.sh"]
+      # Puerto del servidor gestionado (aqui escucha el CAS del propio pod).
+      - name: WCS_MANAGED_PORT
+        value: "__MANAGED_SERVER_PORT__"
+      command:
+      - bash
+      - -c
+      - |
+        __DOMAIN_HOME__/server-config-update.sh
+
+        # [PoC] (T049) El script oficial deriva el CAS interno de LB_HOST/LB_PORT (= localhost:80) mediante
+        # las claves oracle.wcsites.cas.hostnameLocal/portnumberLocal, que el bootstrap de WCS sustituye en
+        # wcsites.cas.internal.url (sites-bootstrap-config.xml: @cas_internal_host@/@cas_internal_port@).
+        # El filtro CAS de WEM usa esa URL para validar el ticket de servicio (llamada servidor-a-servidor a
+        # <url>/proxyValidate) DESDE DENTRO del pod, donde el puerto 80 no escucha: la validacion falla, el
+        # navegador vuelve a /cas/login y CAS, con la sesion (TGT) viva, emite otro ticket -> bucle
+        # ERR_TOO_MANY_REDIRECTS. Se apunta el CAS interno al propio pod (el CAS va en el propio servidor
+        # gestionado: cas.server.name=http://<pod>:7103) sin tocar el CAS publico
+        # (oracle.wcsites.cas.hostname/portnumber=localhost:80), que es el que usa el navegador.
+        WCS_CONFIG="__DOMAIN_HOME__/config/fmwconfig/wcsconfig"
+        DOMAIN_ROOT="$(dirname "$(dirname "__DOMAIN_HOME__")")"
+        CAS_HOST="${HOSTNAME}"
+        CAS_URL="http://${CAS_HOST}:${WCS_MANAGED_PORT}/cas"
+
+        sed -i "s|^\(oracle.wcsites.cas.hostnameLocal=\).*|\1${CAS_HOST}|" "$WCS_CONFIG/wcs_properties_bootstrap.ini"
+        sed -i "s|^\(oracle.wcsites.cas.portnumberLocal=\).*|\1${WCS_MANAGED_PORT}|" "$WCS_CONFIG/wcs_properties_bootstrap.ini"
+        for f in "$WCS_CONFIG/wcs_properties.json" "$DOMAIN_ROOT/shared/wcs_properties.json"; do
+          [ -f "$f" ] || continue
+          sed -i "/\"wcsites.cas.internal.url\"/{n;s|\"value\" : \".*\"|\"value\" : \"${CAS_URL}\"|}" "$f"
+        done
+
+        if grep -q "\"value\" : \"${CAS_URL}\"" "$WCS_CONFIG/wcs_properties.json"; then
+          echo "[PoC] CAS interno -> ${CAS_URL}"
+        else
+          echo "ERROR: no se pudo fijar wcsites.cas.internal.url en $WCS_CONFIG/wcs_properties.json" >&2
+          exit 1
+        fi
       volumeMounts:
       - name: weblogic-domain-storage-volume
         mountPath: /u01/oracle/user_projects

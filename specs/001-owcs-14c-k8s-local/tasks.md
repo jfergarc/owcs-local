@@ -139,6 +139,7 @@
 - [X] T046 Actualizar `specs/001-owcs-14c-k8s-local/research.md` (tabla "decisiones diferidas") con los valores cerrados: patch k3s, tag DB, URL RCU, puerto, heap, tamaños PV, semántica de limpieza
 - [X] T047 Enmienda PATCH de la constitución con `/speckit-constitution`: cerrar `TODO(K3S_VERSION)` y `TODO(DB26_IMAGE)` con los valores de T010 y T017 (y `TODO(CERT_DB26)` con el resultado de T023), y eliminar el bloque temporal SYNC IMPACT REPORT; actualizar versión y fecha en `.specify/memory/constitution.md`
 - [ ] T048 Ejecutar `quickstart.md` de principio a fin y corregir discrepancias entre comandos y scripts reales; confirmar SC-002 (6 checks PASS)
+- [X] T049 [US3] Corregir el bucle de redirecciones del login (`ERR_TOO_MANY_REDIRECTS`): fijar el CAS **interno** (`wcsites.cas.internal.url`) al propio pod en el initContainer `server-config-update` (claves `oracle.wcsites.cas.hostnameLocal`/`portnumberLocal`), manteniendo el CAS público en `localhost:80`; documentar en `docs/procedimiento.md`. **Cerrado 2026-12-01**: causa raíz en el log (`CommonUtils → ConnectException localhost:80 /cas/proxyValidate` → `Ticket ST-… is already validated or CAS is not avalilable`); tras el arreglo, login + `Welcome` = 200 y `cas_stacktrace.log` vacío
 
 ---
 
