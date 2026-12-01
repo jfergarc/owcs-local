@@ -20,6 +20,17 @@ spec:
         - name: ocr-pull-secret
       securityContext:
         fsGroup: 54321   # [PoC] uid/gid del usuario oracle en la imagen Free; verificar contra la imagen en T018
+      initContainers:
+        # [PoC] local-path crea el directorio como root y no aplica fsGroup (hostPath): sin esto el tar de la imagen Free
+        # falla con "oradata: Cannot utime/change mode: Operation not permitted". Misma imagen, sin descargar otra.
+        - name: fix-perms
+          image: __DB_IMAGE__:__DB_IMAGE_TAG__
+          command: ["/bin/sh", "-c", "chown 54321:54321 /opt/oracle/oradata && chmod 770 /opt/oracle/oradata"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /opt/oracle/oradata
       containers:
         - name: oracle-db
           image: __DB_IMAGE__:__DB_IMAGE_TAG__
