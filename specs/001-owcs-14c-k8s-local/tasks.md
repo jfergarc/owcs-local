@@ -54,7 +54,7 @@
 
 ### Cluster
 
-- [ ] T010 [US1] Cerrar R-02: elegir en Rancher Desktop la v1.29.x más reciente disponible (≥1.29.1), escribirla en `K3S_VERSION` de `config/versions.env` y registrar en `docs/procedimiento.md` (no inventar patch; verificar con `kubectl version`)
+- [X] T010 [US1] Cerrar R-02: elegir en Rancher Desktop la v1.29.x más reciente disponible (≥1.29.1), escribirla en `K3S_VERSION` de `config/versions.env` y registrar en `docs/procedimiento.md` (no inventar patch; verificar con `kubectl version`)
 - [X] T011 [P] [US1] Crear `scripts/verify/check-cluster.ps1`: nodo `Ready`, server version ∈ 1.25–1.29 y = `K3S_VERSION`, `helm version` ≥ `HELM_MIN`
 - [X] T012 [US1] Crear `scripts/10-cluster.ps1`: verifica K8s de Rancher Desktop contra `versions.env`, muestra guía de `config/rancher-desktop.md` si no coincide, invoca `check-cluster.ps1`
 

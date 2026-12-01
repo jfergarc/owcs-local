@@ -23,7 +23,7 @@ Todos los comandos se ejecutan desde la raíz del repo en PowerShell 5.1, salvo 
 ## Cluster
 
 - Rancher Desktop con Kubernetes **1.29.x ≥ 1.29.1** (Oracle soporta 1.25.0+ … 1.29.1+). `[PoC]` Oracle no documenta k3s.
-- El patch exacto se fija en `config/versions.env` (`K3S_VERSION`) — **pendiente T010** (elegir la 1.29.x más reciente disponible en la instalación y verificar con `kubectl version`; no se inventa).
+- Patch fijado (T010, 2026-12-01): `K3S_VERSION=v1.29.15+k3s1`, tomado de `kubectl version` (Server Version; cliente v1.29.15) en Rancher Desktop 1.25.0. `scripts/10-cluster.ps1` verifica contra este valor.
 - `scripts/10-cluster.ps1` verifica contra `versions.env` y ejecuta `check-cluster.ps1` (nodo `Ready`, K8s ∈ 1.25–1.29 y = `K3S_VERSION`, helm ≥ mínimo).
 
 ## Operador
