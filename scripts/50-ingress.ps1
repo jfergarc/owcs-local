@@ -14,7 +14,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Precondición: check domain en FAIL." }
 
     # [PoC] Rancher Desktop puede traer Traefik (k3s) con CRDs propios: evitar duplicar.
-    $k3sTraefik = & kubectl -n kube-system get deploy traefik --no-headers 2>$null
+    $k3sTraefik = Invoke-Quiet kubectl -n kube-system get deploy traefik --no-headers
     if ($k3sTraefik -and -not $UseK3sTraefik) {
         throw ("Traefik de k3s activo en kube-system. Opciones: (a) desactivarlo en Rancher Desktop (Preferences > Kubernetes > Enable Traefik) " +
                "y relanzar; (b) relanzar con -UseK3sTraefik (el puerto de acceso será el de su Service). Ver research.md R-07 / tarea T035.")

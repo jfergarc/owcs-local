@@ -17,30 +17,30 @@ try {
         if ($a -ne 'BORRAR TODO') { Write-Host 'Cancelado.'; exit 1 }
     }
 
-    $nsExists = [bool](& kubectl get ns $ns --no-headers 2>$null)
+    $nsExists = [bool](Invoke-Quiet kubectl get ns $ns --no-headers)
 
     # --- Común: dominio, jobs, ingress ---
     if ($nsExists) {
         Write-Host "Eliminando Domain/Cluster y jobs de $ns..."
-        & kubectl -n $ns delete domain --all --ignore-not-found --wait=true --timeout=10m 2>$null | Out-Null
-        & kubectl -n $ns delete cluster --all --ignore-not-found 2>$null | Out-Null
-        & kubectl -n $ns delete job --all --ignore-not-found 2>$null | Out-Null
-        & kubectl -n $ns delete pod pv-perms-fix rcu-validate --ignore-not-found 2>$null | Out-Null
+        Invoke-Quiet kubectl -n $ns delete domain --all --ignore-not-found --wait=true --timeout=10m | Out-Null
+        Invoke-Quiet kubectl -n $ns delete cluster --all --ignore-not-found | Out-Null
+        Invoke-Quiet kubectl -n $ns delete job --all --ignore-not-found | Out-Null
+        Invoke-Quiet kubectl -n $ns delete pod pv-perms-fix rcu-validate --ignore-not-found | Out-Null
     }
     if (Get-Command helm -ErrorAction SilentlyContinue) {
         foreach ($rel in @(@("$uid-ingress", $ns), @('traefik', 'traefik'))) {
-            if (& helm list -n $rel[1] -q 2>$null | Where-Object { $_ -eq $rel[0] }) {
+            if (Invoke-Quiet helm list -n $rel[1] -q | Where-Object { $_ -eq $rel[0] }) {
                 Write-Host "helm uninstall $($rel[0]) (-n $($rel[1]))"
                 & helm uninstall $rel[0] -n $rel[1] | Out-Null
             }
         }
     }
-    & kubectl delete ns traefik --ignore-not-found --wait=true --timeout=5m 2>$null | Out-Null
+    Invoke-Quiet kubectl delete ns traefik --ignore-not-found --wait=true --timeout=5m | Out-Null
 
     if ($Level -eq 'Total') {
         Initialize-WorkDir | Out-Null
         # Borrar datos hostPath del dominio antes de eliminar PVC/PV (pod root; necesita ocr-pull-secret)
-        if ($nsExists -and (& kubectl get pv "$uid-domain-pv" --no-headers 2>$null)) {
+        if ($nsExists -and (Invoke-Quiet kubectl get pv "$uid-domain-pv" --no-headers)) {
             $hp = (& kubectl get pv "$uid-domain-pv" -o jsonpath='{.spec.hostPath.path}') -join ''
             if ($hp) {
                 $img = "$((Read-VersionsEnv -Require @('WCS_IMAGE','WCS_IMAGE_TAG'))['WCS_IMAGE']):$((Read-VersionsEnv)['WCS_IMAGE_TAG'])"
@@ -68,16 +68,16 @@ spec:
                 if ($ph -ne 'Succeeded') { Write-Warning "No se pudo vaciar $hp (fase $ph); revisar datos residuales del nodo." }
             }
         }
-        & kubectl -n $ns delete pvc --all --ignore-not-found --wait=false 2>$null | Out-Null
-        & kubectl delete pv "$uid-domain-pv" --ignore-not-found 2>$null | Out-Null
+        Invoke-Quiet kubectl -n $ns delete pvc --all --ignore-not-found --wait=false | Out-Null
+        Invoke-Quiet kubectl delete pv "$uid-domain-pv" --ignore-not-found | Out-Null
         if (Get-Command helm -ErrorAction SilentlyContinue) {
-            if (& helm list -n $v['OPERATOR_NS'] -q 2>$null | Where-Object { $_ -eq 'weblogic-operator' }) {
+            if (Invoke-Quiet helm list -n $v['OPERATOR_NS'] -q | Where-Object { $_ -eq 'weblogic-operator' }) {
                 & helm uninstall weblogic-operator -n $v['OPERATOR_NS'] | Out-Null
             }
         }
         foreach ($n in $ns, $v['OPERATOR_NS'], $v['DB_NS']) {
             Write-Host "Eliminando namespace $n..."
-            & kubectl delete ns $n --ignore-not-found --wait=true --timeout=10m 2>$null | Out-Null
+            Invoke-Quiet kubectl delete ns $n --ignore-not-found --wait=true --timeout=10m | Out-Null
         }
     }
 } catch {

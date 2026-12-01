@@ -9,11 +9,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Precondición: check cluster en FAIL." }
 
     foreach ($ns in $opNs, $wcNs) {
-        if (-not (& kubectl get ns $ns 2>$null)) { Invoke-Kubectl create namespace $ns | Out-Null }
+        if (-not (Invoke-Quiet kubectl get ns $ns)) { Invoke-Kubectl create namespace $ns | Out-Null }
     }
     Invoke-Kubectl label ns $wcNs weblogic-operator=enabled --overwrite | Out-Null
 
-    if (-not (& kubectl -n $opNs get sa operator-sa 2>$null)) { Invoke-Kubectl -n $opNs create serviceaccount operator-sa | Out-Null }
+    if (-not (Invoke-Quiet kubectl -n $opNs get sa operator-sa)) { Invoke-Kubectl -n $opNs create serviceaccount operator-sa | Out-Null }
 
     & helm repo add weblogic-operator https://oracle.github.io/weblogic-kubernetes-operator/charts --force-update | Out-Null
     & helm repo update | Out-Null

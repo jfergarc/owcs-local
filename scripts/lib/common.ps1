@@ -171,3 +171,11 @@ function Get-RenderedYaml {
     foreach ($k in $Tokens.Keys) { $t = $t.Replace("__${k}__", [string]$Tokens[$k]) }
     return $t
 }
+
+function Invoke-Quiet {
+    <# Ejecuta un comando nativo descartando stderr sin que $ErrorActionPreference='Stop' (PS 5.1) lo convierta en excepcion. #>
+    $ErrorActionPreference = 'Continue'
+    $cmd = $args[0]
+    $rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
+    & $cmd @rest 2>$null
+}

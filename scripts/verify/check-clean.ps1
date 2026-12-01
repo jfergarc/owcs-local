@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\lib\common.ps1')
 $phase = "clean-$($Level.ToLower())"
-function Exists([string[]]$k) { return [bool](& kubectl @k --no-headers 2>$null) }
+function Exists([string[]]$k) { return [bool](Invoke-Quiet kubectl @k --no-headers) }
 try {
     $v = Read-VersionsEnv -Require @('WCSITES_NS', 'OPERATOR_NS', 'DB_NS', 'DOMAIN_UID')
     $ns = $v['WCSITES_NS']; $uid = $v['DOMAIN_UID']
@@ -14,7 +14,7 @@ try {
     }
     if (Exists @('get', 'ns', 'traefik')) { $res += 'ns traefik' }
     if (Get-Command helm -ErrorAction SilentlyContinue) {
-        if (& helm list -A -q 2>$null | Where-Object { $_ -eq "$uid-ingress" -or $_ -eq 'traefik' }) { $res += 'releases de ingress/traefik' }
+        if (Invoke-Quiet helm list -A -q | Where-Object { $_ -eq "$uid-ingress" -or $_ -eq 'traefik' }) { $res += 'releases de ingress/traefik' }
     }
 
     if ($Level -eq 'Partial') {
@@ -27,7 +27,7 @@ try {
     foreach ($n in $ns, $v['OPERATOR_NS'], $v['DB_NS']) { if (Exists @('get', 'ns', $n)) { $res += "ns $n" } }
     if (Exists @('get', 'pv', "$uid-domain-pv")) { $res += "PV $uid-domain-pv" }
     if (Get-Command helm -ErrorAction SilentlyContinue) {
-        if (& helm list -A -q 2>$null | Where-Object { $_ -eq 'weblogic-operator' }) { $res += 'release weblogic-operator' }
+        if (Invoke-Quiet helm list -A -q | Where-Object { $_ -eq 'weblogic-operator' }) { $res += 'release weblogic-operator' }
     }
     if ($res.Count -gt 0) { Write-CheckResult $phase FAIL ("restos: " + ($res -join ', ')) }
     Write-CheckResult $phase PASS 'cero recursos del despliegue (namespaces, PV, PVC, releases)'

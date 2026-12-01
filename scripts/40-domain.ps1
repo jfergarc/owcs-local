@@ -18,7 +18,7 @@ try {
     }
 
     # (1) Secretos: pull-secret y RCU de 30-database.ps1 (se crean si faltan)
-    if (-not (& kubectl -n $ns get secret ocr-pull-secret 2>$null) -or -not (& kubectl -n $ns get secret "$uid-rcu-credentials" 2>$null)) {
+    if (-not (Invoke-Quiet kubectl -n $ns get secret ocr-pull-secret) -or -not (Invoke-Quiet kubectl -n $ns get secret "$uid-rcu-credentials")) {
         throw "Faltan ocr-pull-secret o $uid-rcu-credentials en $ns. Ejecute scripts\30-database.ps1."
     }
 
@@ -99,7 +99,7 @@ spec:
     $deadline = (Get-Date).AddMinutes(60)
     do {
         Start-Sleep -Seconds 30
-        $ready = & kubectl -n $ns get pods -l "weblogic.domainUID=$uid" --no-headers 2>$null |
+        $ready = Invoke-Quiet kubectl -n $ns get pods -l "weblogic.domainUID=$uid" --no-headers |
             Where-Object { $_ -match '\s1/1\s+Running' }
     } while (@($ready).Count -lt 2 -and (Get-Date) -lt $deadline)
 } catch {
