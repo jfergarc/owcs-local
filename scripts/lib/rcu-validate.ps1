@@ -31,8 +31,16 @@ try {
 
     $script = @"
 rc=0
-printf '%s\n%s\n' "`$SYS_PWD" "`$SCHEMA_PWD" | $rcuBin -silent -createRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix -useSamePasswordForAllSchemaUsers true -selectDependentsForComponents true $compArgs || rc=`$?
-printf '%s\n' "`$SYS_PWD" | $rcuBin -silent -dropRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix $compArgs || true
+echo "=== CREATE start"
+printf '%s
+%s
+' "`$SYS_PWD" "`$SCHEMA_PWD" | $rcuBin -silent -createRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix -useSamePasswordForAllSchemaUsers true -selectDependentsForComponents true $compArgs || rc=`$?
+echo "=== CREATE rc=`$rc"
+if [ `$rc -eq 0 ]; then
+  printf '%s
+' "`$SYS_PWD" | $rcuBin -silent -dropRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix $compArgs
+  echo "=== DROP rc=`$?"
+fi
 exit `$rc
 "@
 
@@ -76,7 +84,13 @@ $(($script -split "`n" | ForEach-Object { '          ' + $_.TrimEnd("`r") }) -jo
         Start-Sleep -Seconds 10
     }
     $logs = (& kubectl -n $ns logs $podName 2>&1) -join "`n"
-    $tail = ($logs -split "`n" | Select-Object -Last 15) -join ' | '
+    $logFile = Join-Path $tmp 'rcu-validate.log'
+    Set-Content -Path $logFile -Value $logs -Encoding UTF8
+    # Resumen limpio: marcadores de fase y lineas de error RCU, sin espacios repetidos.
+    $key = $logs -split "`n" | ForEach-Object { ($_ -replace '\s+', ' ').Trim() } |
+        Where-Object { $_ -match '^===|RCU-\d+|^ERROR|Exception|not found|No such' } | Select-Object -First 8
+    $tail = ($key -join ' | ')
+    if (-not $tail) { $tail = '(sin lineas de error reconocibles; ver log completo)' }
     & kubectl -n $ns delete pod $podName --ignore-not-found | Out-Null
 
     if ($phase -eq 'Succeeded') {
@@ -85,7 +99,7 @@ $(($script -split "`n" | ForEach-Object { '          ' + $_.TrimEnd("`r") }) -jo
         exit 0
     }
     Write-PocNote "RCU falló contra DB 26 (fase del pod: '$phase')" 'FR-005; doc oficial: RCU dentro del job de create-domain.sh'
-    Add-CompatRecord 'FAIL' "Fase del pod: '$phase'. Últimas líneas del log: $tail. Fallback: DB 19c o 23ai Free, previa enmienda de la constitución."
+    Add-CompatRecord 'FAIL' "Fase del pod: '$phase'. Resumen del log: $tail. Log completo: out/rcu-validate.log (no versionado). Fallback: DB 19c o 23ai Free, previa enmienda de la constitución."
     Write-Host "FAIL RCU: $tail" -ForegroundColor Red
     exit 2
 } catch {
