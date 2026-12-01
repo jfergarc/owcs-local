@@ -1,6 +1,8 @@
 # Quickstart: validar la instalación end-to-end
 
-Guía de validación; detalle en [contracts/](contracts/) y [data-model.md](data-model.md). Comandos de implementación definitivos viven en `docs/procedimiento.md` (se crea en `/speckit-implement`).
+Guía de validación; detalle en [contracts/](contracts/) y [data-model.md](data-model.md). Comandos de implementación definitivos en [`docs/procedimiento.md`](../../docs/procedimiento.md).
+
+Estado a 2026-12-01: escenarios 1, 2 y 3 ejecutados (checks 1–5 en PASS); escenario 4 solo en parte (reinicio de pod y persistencia sí; limpieza total + reinstalación completa pendiente de T043) y la configuración de Sites (T036/T037) requiere pasos manuales.
 
 ## Prerrequisitos
 
@@ -30,9 +32,11 @@ Esperado: Admin + managed `1/1 Running`; check `domain` PASS. Reiniciar un pod �
 ## Escenario 3 — Acceso y Sites (US3)
 
 ```powershell
-./scripts/50-ingress.ps1 -Port <puerto>
+./scripts/50-ingress.ps1 -Port 80 -UseK3sTraefik
 ```
-Esperado: `http://localhost:<puerto>/console` y `/sites/sitesconfigsetup` responden. Seguir `scripts/60-sites-config.md`; login admin y contenido de prueba en <10 min (SC-004).
+Esperado: `http://localhost:80/console` y `/sites/sitesconfigsetup` responden (`/console` responde 307 hacia `/console/welcome`). Se reutiliza el Traefik de k3s (T035); sin `-UseK3sTraefik` el script se detiene para no duplicar Traefik/CRDs.
+
+Sites (T036/T037, manual): seguir `scripts/60-sites-config.md` (`sitesconfigsetup`, reinicio del managed, `cookieserver.validnames`, login admin y contenido de prueba) y validar con `./scripts/verify/check-sites-config.ps1 -Port 80`. Objetivo SC-004: <10 min.
 
 ## Escenario 4 — Reinicio y reconstrucción (US4)
 

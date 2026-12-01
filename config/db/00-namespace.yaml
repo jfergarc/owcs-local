@@ -1,3 +1,4 @@
+# [PoC] Namespace de la BD en el cluster: la doc oficial de WCS asume una BD Oracle externa (R-03/R-05).
 apiVersion: v1
 kind: Namespace
 metadata:
