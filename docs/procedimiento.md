@@ -36,14 +36,16 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 
 `[PoC]` La doc oficial asume una BD Oracle externa; aquí Oracle DB 26 Free corre como StatefulSet en `db-ns` con PVC `local-path` (FR-003). La certificación de DB 26 con WCS 14.1.2 **no está confirmada** (la doc solo dice que aplican los requisitos existentes) y se valida con RCU real.
 
-1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` — **pendiente T017** (verificar el tag exacto de la serie 26 en `container-registry.oracle.com/database/free`; nunca `latest`; si no existe, parar y registrar clarificación + activar fallback).
+1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` = `23.26.4.0` (**cerrado T017, 2026-12-01**). Oracle AI Database 26ai Free se publica en el registro con versionado `23.26.x`; no existe tag `26.x`. Es el último tag no-lite de la serie; nunca `latest`. `[PoC]` interpretación de "serie 26"; certificación con WCS 14.1.2 pendiente (T023).
 2. `scripts/30-database.ps1 [-SkipRcuValidation]`:
    - exige `secrets/db-sys`, `secrets/rcu-credentials`, `secrets/registry-credentials`;
    - crea `ocr-pull-secret` en `db-ns` y `wcsites-ns`, `db-sys-credentials` en `db-ns` y `wcsitesinfra-rcu-credentials` en `wcsites-ns` (con `create-rcu-credentials.sh` oficial). Ningún valor se imprime;
    - aplica `config/db/` (imagen sustituida desde `versions.env`) y espera `Ready`;
    - ejecuta `check-database.ps1` (pod Ready, PVC `Bound`, SQL OK, imagen con tag fijado, y salvo `-SkipRcuValidation` la validación RCU de `scripts/lib/rcu-validate.ps1`).
-3. Orden recomendado: `30-database.ps1 -SkipRcuValidation` → confirmar servicio/PDB real (**T021**; por defecto `FREEPDB1` en imágenes Free, `[PoC]`) → `rcu-validate` (**T022/T023**).
-4. Formato `rcuDatabaseURL`: `oracle-db.db-ns.svc.cluster.local:1521/<servicio>` (servicio por confirmar en T021).
+3. Orden recomendado: `30-database.ps1 -SkipRcuValidation` → servicio/PDB real confirmado (**T021**, ver punto 4) → `rcu-validate` (**T022/T023**).
+4. Servicio/PDB real (**cerrado T021, 2026-12-01**): `FREEPDB1`, confirmado con `select name from v$services` y conexión `sys@//localhost:1521/FREEPDB1 as sysdba` dentro del pod `oracle-db-0` (ORACLE_HOME `/opt/oracle/product/26ai/dbhomeFree`). `rcuDatabaseURL` resultante: `oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1` (coincide con `config/wcsites/create-domain-inputs.yaml`).
+5. `[PoC]` Arranque en PVC `local-path`: el directorio nace como root y no aplica `fsGroup`; el tar inicial de la imagen falla (`oradata: Cannot utime/change mode`). Se resuelve con el initContainer `fix-perms` (chown 54321:54321, uid del usuario `oracle` verificado en la imagen). Un StatefulSet no sustituye un pod en CrashLoop: tras cambiar la plantilla, `kubectl -n db-ns delete pod oracle-db-0`.
+6. Entorno WSL2 (distro `rancher-desktop`, Alpine): los scripts usan `bash` y acceso a internet. Hizo falta `apk add bash` y, por fallo de DNS interno (192.168.127.1), `nameserver 1.1.1.1` en `/etc/resolv.conf`. Ambos cambios pueden perderse al reiniciar WSL/Rancher Desktop. `[PoC]`
 
 ### Registro de compatibilidad DB 26
 
