@@ -136,7 +136,7 @@
 
 - [X] T044 [P] Crear `scripts/verify/check-hygiene.ps1`: `git ls-files secrets/` vacío, búsqueda de patrones de contraseña en ficheros tracked = 0 (regex a definir en el propio script, p. ej. `password\s*[:=]\s*\S+` fuera de `config/secrets.example/`), `versions.env` sin `latest`, todo fichero en `config/` con desviación contiene `[PoC]` (SC-006, SC-007)
 - [ ] T045 [P] Auditar `config/`, `scripts/` y `docs/procedimiento.md`: toda desviación (k3s, DB 26, dimensionado, PV local) lleva `[PoC]` + justificación + cita oficial; cada decisión R-xx pendiente quedó cerrada o registrada como clarificación
-- [ ] T046 Actualizar `specs/001-owcs-14c-k8s-local/research.md` (tabla "decisiones diferidas") con los valores cerrados: patch k3s, tag DB, URL RCU, puerto, heap, tamaños PV, semántica de limpieza
+- [X] T046 Actualizar `specs/001-owcs-14c-k8s-local/research.md` (tabla "decisiones diferidas") con los valores cerrados: patch k3s, tag DB, URL RCU, puerto, heap, tamaños PV, semántica de limpieza
 - [ ] T047 Enmienda PATCH de la constitución con `/speckit-constitution`: cerrar `TODO(K3S_VERSION)` y `TODO(DB26_IMAGE)` con los valores de T010 y T017 (y `TODO(CERT_DB26)` con el resultado de T023), y eliminar el bloque temporal SYNC IMPACT REPORT; actualizar versión y fecha en `.specify/memory/constitution.md`
 - [ ] T048 Ejecutar `quickstart.md` de principio a fin y corregir discrepancias entre comandos y scripts reales; confirmar SC-002 (6 checks PASS)
 
