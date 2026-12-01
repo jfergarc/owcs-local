@@ -11,6 +11,7 @@ Todos en `scripts/`, PowerShell 5.1 desde la raíz del repo. Leen versiones de `
 | `40-domain.ps1` | — | Secretos K8s vía scripts oficiales, PV/PVC, `create-domain.sh`, `kubectl apply domain.yaml`, `wcs-services.yaml` | database PASS | domain |
 | `50-ingress.ps1` | `-Port <n>` | Traefik + `ingress-per-domain` | domain PASS | ingress |
 | `60-sites-config.md` | — | Guía manual sitesconfigsetup | ingress PASS | sites-config |
+| `owcs.ps1` | `-Action start\|stop\|status` (obligatorio), `-Replicas 1\|2`, `-WithDb`, `-TimeoutMinutes` | Arranque/parada rápidos vía `serverStartPolicy` del Domain; no borra datos. `-WithDb` (stop) para también la BD | domain PASS | `check-domain.ps1` |
 | `clean.ps1` | `-Level Partial\|Total` (obligatorio), `-Force` | Partial: elimina dominio/pods/ingress, conserva BD y volúmenes. Total: elimina todo incl. volúmenes y datos | — | verifica estado residual |
 
 Reglas:

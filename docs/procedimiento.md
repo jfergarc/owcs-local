@@ -201,6 +201,23 @@ Verificado 2026-12-01: login CAS + `Welcome` = **200** (9.2 KB, título `Oracle 
 
 > **Pendiente (R-11 / T039)**: re-crear el dominio tras `Partial` choca con esquemas RCU y `domainHome` existentes. La semántica (vaciar `domainHome` + `rcu -dropRepository`, o que `Partial` no soporte recreación directa) requiere decisión del usuario (`/speckit-clarify`); mientras tanto `Partial` no garantiza que `40-domain.ps1` pueda repetirse sobre los restos.
 
+## Arranque y parada rápidos (`owcs.ps1`)
+
+Sin borrar nada (datos, PV/PVC y BD se conservan). Cambia `spec.serverStartPolicy` del `Domain` (`Never` / `IfNeeded`) y espera al operador (ref: documentación del WebLogic Kubernetes Operator, *Domain lifecycle → Startup*).
+
+```powershell
+.\scripts\owcs.ps1 status                    # política, réplicas, pods y BD (solo lectura)
+.\scripts\owcs.ps1 stop                      # para Admin y managed; la BD sigue arriba
+.\scripts\owcs.ps1 stop -WithDb              # además para la BD (libera RAM)
+.\scripts\owcs.ps1 start                     # arranca la BD si estaba parada y el dominio, con las réplicas actuales
+.\scripts\owcs.ps1 start -Replicas 1         # idem, fijando el cluster a 1 (o 2) managed
+```
+
+- `[PoC]` El operador tarda 1–2 min en reaccionar y el arranque completo varios minutos; el script espera hasta `-TimeoutMinutes` (20 por defecto) y falla con `FAIL owcs: ...` si se agota. No reintenta parches.
+- `[PoC]` Con `-WithDb` en `stop`, el siguiente `start` arranca primero la BD y espera a `Ready`; el orden BD → dominio es obligatorio.
+- Tras `start`, verificar con `.\scripts\verify\check-domain.ps1`.
+
+
 ## Reinicio del equipo / WSL2
 
 Tras reiniciar: Rancher Desktop arranca k3s; el StatefulSet de la BD y el operador vuelven solos; el dominio vuelve a `Ready` cuando la BD responde (el operador reintenta; R-12). Orden: esperar BD `Ready` antes de esperar el dominio.
