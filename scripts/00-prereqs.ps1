@@ -42,7 +42,7 @@ if ($ramGb -lt 30) { Fail "RAM física $ramGb GB < 32 GB requeridos." }
 Write-Host "OK RAM física $ramGb GB"
 
 $memLine = (& wsl.exe -e cat /proc/meminfo | Where-Object { $_ -match '^MemTotal:' } | Select-Object -First 1)
-if (-not $memLine -or $memLine -notmatch '(\d+)') { Fail "No se pudo leer la memoria de WSL2 (¿distro WSL instalada y arrancada?)." }
+if (-not $memLine -or -not ($memLine -match '(\d+)')) { Fail "No se pudo leer la memoria de WSL2 (¿distro WSL instalada y arrancada?)." }
 $wslMb = [int]([long]$Matches[1] / 1024)
 if ($wslMb -lt 16000) {
     Fail "WSL2 tiene $wslMb MB; se requieren >= 16 GB (ver config\rancher-desktop.md, .wslconfig)."
