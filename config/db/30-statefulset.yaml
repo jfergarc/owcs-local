@@ -1,4 +1,4 @@
-# [PoC] Oracle DB 26 Free en pod (la doc oficial de WCS asume BD externa; DB 26 sin certificación confirmada, ver FR-005).
+# [PoC] Oracle DB 23ai Free en pod (la doc oficial de WCS asume BD externa; 26ai rechazada por RCU, fallback FR-005 aplicado: 23ai 23.6.0.0).
 # __DB_IMAGE__ y __DB_IMAGE_TAG__ los sustituye scripts/30-database.ps1 desde config/versions.env (nunca tag flotante).
 apiVersion: apps/v1
 kind: StatefulSet

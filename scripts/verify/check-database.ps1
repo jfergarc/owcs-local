@@ -26,7 +26,7 @@ try {
     if (-not $SkipRcuValidation) {
         & (Join-Path $PSScriptRoot '..\lib\rcu-validate.ps1')
         if ($LASTEXITCODE -ne 0) {
-            Write-CheckResult $phase FAIL 'validación RCU falló: ver docs\procedimiento.md (Registro de compatibilidad DB 26) y activar fallback FR-005'
+            Write-CheckResult $phase FAIL 'validación RCU falló: ver docs\procedimiento.md (Registro de compatibilidad DB 23ai) y activar fallback FR-005'
         }
         Write-CheckResult $phase PASS 'BD Ready, PVC Bound, SQL OK, RCU de validación OK'
     }

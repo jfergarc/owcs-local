@@ -1,7 +1,7 @@
 ﻿param([switch]$SkipRcuValidation)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-# Crea secretos (sin mostrarlos), despliega Oracle DB 26 Free [PoC] y valida RCU.
+# Crea secretos (sin mostrarlos), despliega Oracle DB 23ai Free (fallback FR-005) [PoC] y valida RCU.
 try {
     $v = Read-VersionsEnv -Require @('DB_IMAGE', 'DB_IMAGE_TAG', 'DB_NS', 'WCSITES_NS', 'DOMAIN_UID')
     $dbNs = $v['DB_NS']; $wcNs = $v['WCSITES_NS']
@@ -15,7 +15,7 @@ try {
     $rcu = Read-SecretFile 'rcu-credentials'
     $reg = Read-SecretFile 'registry-credentials'
 
-    Write-PocNote "Oracle DB 26 Free desplegada como StatefulSet con PVC local-path" 'research.md R-03/R-05; doc oficial asume BD externa'
+    Write-PocNote "Oracle DB 23ai Free ($($v['DB_IMAGE_TAG'])) desplegada como StatefulSet con PVC local-path; fallback FR-005" 'research.md R-03/R-05; doc oficial asume BD externa'
 
     # Namespace de BD
     Invoke-Kubectl apply -f (Join-Path (Get-RepoRoot) 'config\db\00-namespace.yaml') | Out-Null

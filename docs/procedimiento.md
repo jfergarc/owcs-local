@@ -1,4 +1,4 @@
-# Procedimiento: WebCenter Sites 14c sobre Kubernetes local con Oracle DB 26
+# Procedimiento: WebCenter Sites 14c sobre Kubernetes local con Oracle DB 23ai (fallback FR-005)
 
 Fuente oficial: [WebCenter Sites on Kubernetes 14.1.2](https://docs.oracle.com/en/middleware/webcenter/sites/14.1.2/sites-kubernetes/index.html) y repo `oracle/fmw-kubernetes` (`OracleWebCenterSites/kubernetes`).
 
@@ -34,7 +34,7 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 
 ## Base de datos
 
-`[PoC]` La doc oficial asume una BD Oracle externa; aquí Oracle DB 26 Free corre como StatefulSet en `db-ns` con PVC `local-path` (FR-003). La certificación de DB 26 con WCS 14.1.2 **no está confirmada** (la doc solo dice que aplican los requisitos existentes) y se valida con RCU real.
+`[PoC]` La doc oficial asume una BD Oracle externa; aquí Oracle DB 23ai Free corre como StatefulSet en `db-ns` con PVC `local-path` (FR-003). La certificación de DB 26 con WCS 14.1.2 **no está confirmada** (la doc solo dice que aplican los requisitos existentes) y se valida con RCU real.
 
 1. Tag de imagen: `DB_IMAGE_TAG` en `versions.env` = `23.6.0.0` (**fallback FR-005 activado 2026-12-01**; antes `23.26.4.0`, rechazada por RCU, ver Registro de compatibilidad). T017 había fijado `23.26.4.0`: Oracle AI Database 26ai Free se publica con versionado `23.26.x` (no existe tag `26.x`). Oracle AI Database 26ai Free se publica en el registro con versionado `23.26.x`; no existe tag `26.x`. Es el último tag no-lite de la serie; nunca `latest`. `[PoC]` interpretación de "serie 26"; certificación con WCS 14.1.2 pendiente (T023).
 2. `scripts/30-database.ps1 [-SkipRcuValidation]`:
@@ -47,18 +47,20 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 5. `[PoC]` Arranque en PVC `local-path`: el directorio nace como root y no aplica `fsGroup`; el tar inicial de la imagen falla (`oradata: Cannot utime/change mode`). Se resuelve con el initContainer `fix-perms` (chown 54321:54321, uid del usuario `oracle` verificado en la imagen). Un StatefulSet no sustituye un pod en CrashLoop: tras cambiar la plantilla, `kubectl -n db-ns delete pod oracle-db-0`.
 6. Entorno WSL2 (distro `rancher-desktop`, Alpine): los scripts usan `bash` y acceso a internet. Hizo falta `apk add bash` y, por fallo de DNS interno (192.168.127.1), `nameserver 1.1.1.1` en `/etc/resolv.conf`. Ambos cambios pueden perderse al reiniciar WSL/Rancher Desktop. `[PoC]`
 
-### Registro de compatibilidad DB 26
+### Registro de compatibilidad DB 23ai (FR-005)
 
-- **2026-12-01 13:26** — validación RCU en DB 26: **FAIL**. Fase del pod: 'Failed'. Resumen del log: === CREATE start | ERROR - RCU-6002 Prerequisite validation failed. | CAUSE - RCU-6002 The minimum requirements to load metadata repository were not met for the specified database. | ACTION - RCU-6002 Modify the database configuration to meet the prerequisite requirements. | ERROR - RCU-6080 Global prerequisite check failed for the specified database. | CAUSE - RCU-6080 Global prerequisite check failed. Check requirement for the specified database. | ACTION - RCU-6080 Modify the database configuration to meet the global prerequisite requirements. | === CREATE rc=200. Log completo: out/rcu-validate.log (no versionado). Fallback: DB 19c o 23ai Free, previa enmienda de la constitución.
+- **2026-12-01 13:38** — validación RCU en DB 23ai `23.6.0.0` (fallback FR-005): **PASS**. Esquemas con prefijo temporal TMPVAL creados y borrados sin error.
+
+- **2026-12-01 13:26** — validación RCU en DB 26ai `23.26.4.0` (tag de T017): **FAIL**. Fase del pod: 'Failed'. Resumen del log: === CREATE start | ERROR - RCU-6002 Prerequisite validation failed. | CAUSE - RCU-6002 The minimum requirements to load metadata repository were not met for the specified database. | ACTION - RCU-6002 Modify the database configuration to meet the prerequisite requirements. | ERROR - RCU-6080 Global prerequisite check failed for the specified database. | CAUSE - RCU-6080 Global prerequisite check failed. Check requirement for the specified database. | ACTION - RCU-6080 Modify the database configuration to meet the global prerequisite requirements. | === CREATE rc=200. Log completo: out/rcu-validate.log (no versionado). Fallback: DB 19c o 23ai Free, previa enmienda de la constitución.
 
 <!-- rcu-validate.ps1 inserta aquí cada resultado (PASS/FAIL) con fecha. -->
 
-### Fallback FR-005 (si RCU falla en DB 26)
+### Fallback FR-005
 
 | Situación | Acción | Requisito |
 |-----------|--------|-----------|
-| No existe tag de DB 26 Free accesible | Parar; registrar clarificación | No inventar tag |
-| RCU de validación falla con DB 26 | Registrar error aquí, marcar `[PoC]` | FR-005 |
+| No existe tag de la serie 26 en el registro | Parar; registrar clarificación | No inventar tag (OJO: 26ai se publica como `23.26.x`) |
+| RCU de validación falla con la BD 26ai | Registrar error aquí, marcar `[PoC]` (OCURRIDO 2026-12-01; fallback aplicado: 23ai `23.6.0.0`) | FR-005 |
 | Fallback elegido | DB 19c o 23ai Free | **Previa enmienda** de la constitución (principio II) |
 | Tras enmienda | Actualizar `DB_IMAGE`/`DB_IMAGE_TAG`, repetir T017–T023 | — |
 

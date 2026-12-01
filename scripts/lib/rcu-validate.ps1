@@ -1,4 +1,4 @@
-﻿# Validación fail-fast de RCU contra Oracle DB 26 (R-05). Crea y borra esquemas con prefijo temporal.
+﻿# Validación fail-fast de RCU contra Oracle DB 23ai (fallback FR-005, R-05). Crea y borra esquemas con prefijo temporal.
 # Lanza un pod auxiliar con la imagen de WCS. Contraseñas vía secretKeyRef (no pasan por argumentos).
 # [PoC] La doc oficial ejecuta RCU dentro del job de create-domain.sh; este paso previo es adición propia.
 $ErrorActionPreference = 'Stop'
@@ -11,9 +11,9 @@ function Add-CompatRecord {
     param([string]$Status, [string]$Detail)
     $doc = Join-Path (Get-RepoRoot) 'docs\procedimiento.md'
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-    $entry = "`r`n- **$stamp** — validación RCU en DB 26: **$Status**. $Detail"
+    $entry = "`r`n- **$stamp** — validación RCU en DB 23ai: **$Status**. $Detail"
     $text = [System.IO.File]::ReadAllText($doc, (New-Object System.Text.UTF8Encoding($false)))
-    $text = [regex]::Replace($text, '(### Registro de compatibilidad DB 26\r?\n)', { param($m) $m.Groups[1].Value + $entry + "`r`n" }, 1)
+    $text = [regex]::Replace($text, '(### Registro de compatibilidad DB 23ai\r?\n)', { param($m) $m.Groups[1].Value + $entry + "`r`n" }, 1)
     [System.IO.File]::WriteAllText($doc, $text, (New-Object System.Text.UTF8Encoding($false)))
 }
 
@@ -92,10 +92,10 @@ $(($script -split "`n" | ForEach-Object { '          ' + $_.TrimEnd("`r") }) -jo
 
     if ($phase -eq 'Succeeded') {
         Add-CompatRecord 'PASS' "Esquemas con prefijo temporal $tmpPrefix creados y borrados sin error."
-        Write-Host "OK RCU de validación en DB 26"
+        Write-Host "OK RCU de validación en DB 23ai"
         exit 0
     }
-    Write-PocNote "RCU falló contra DB 26 (fase del pod: '$phase')" 'FR-005; doc oficial: RCU dentro del job de create-domain.sh'
+    Write-PocNote "RCU falló contra DB 23ai (fase del pod: '$phase')" 'FR-005; doc oficial: RCU dentro del job de create-domain.sh'
     Add-CompatRecord 'FAIL' "Fase del pod: '$phase'. Resumen del log: $tail. Log completo: out/rcu-validate.log (no versionado). Fallback: DB 19c o 23ai Free, previa enmienda de la constitución."
     Write-Host "FAIL RCU: $tail" -ForegroundColor Red
     exit 2
