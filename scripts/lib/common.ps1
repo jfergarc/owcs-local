@@ -122,7 +122,8 @@ function Invoke-Wsl {
 
 function Invoke-Kubectl {
     <# kubectl con comprobación de código de salida; devuelve la salida como texto. #>
-    param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Arguments)
+    # Funcion simple (sin CmdletBinding): asi -o, -n, etc. llegan a kubectl y no a parametros comunes de PowerShell.
+    $Arguments = $args
     $out = & kubectl @Arguments
     if ($LASTEXITCODE -ne 0) { throw "kubectl $($Arguments -join ' ') falló (código $LASTEXITCODE)" }
     return ($out -join "`n")
