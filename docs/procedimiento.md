@@ -49,6 +49,8 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 
 ### Registro de compatibilidad DB 26
 
+- **2026-12-01 13:26** — validación RCU en DB 26: **FAIL**. Fase del pod: 'Failed'. Resumen del log: === CREATE start | ERROR - RCU-6002 Prerequisite validation failed. | CAUSE - RCU-6002 The minimum requirements to load metadata repository were not met for the specified database. | ACTION - RCU-6002 Modify the database configuration to meet the prerequisite requirements. | ERROR - RCU-6080 Global prerequisite check failed for the specified database. | CAUSE - RCU-6080 Global prerequisite check failed. Check requirement for the specified database. | ACTION - RCU-6080 Modify the database configuration to meet the global prerequisite requirements. | === CREATE rc=200. Log completo: out/rcu-validate.log (no versionado). Fallback: DB 19c o 23ai Free, previa enmienda de la constitución.
+
 <!-- rcu-validate.ps1 inserta aquí cada resultado (PASS/FAIL) con fecha. -->
 
 ### Fallback FR-005 (si RCU falla en DB 26)
