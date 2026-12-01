@@ -49,6 +49,33 @@ if ($wslMb -lt 16000) {
 }
 Write-Host "OK WSL2 con $wslMb MB asignados"
 
+# --- Utilidades dentro de la distro WSL2 (bash + GNU coreutils) y DNS ---
+# [PoC] La distro de Rancher Desktop es Alpine con BusyBox: no trae bash (los scripts oficiales de
+# fmw-kubernetes lo exigen) y su mktemp no acepta plantillas con sufijo (los scripts oficiales usan
+# 'mktemp /tmp/x-XXXXXXXXX.sh'). Rancher Desktop no documenta esto; se instala el paquete si falta.
+$pkgCheck = (& wsl.exe -e sh -c 'if command -v apk >/dev/null 2>&1; then echo apk; elif command -v apt-get >/dev/null 2>&1; then echo apt; else echo no; fi') | Select-Object -First 1
+$hasBash = (& wsl.exe -e sh -c 'command -v bash >/dev/null 2>&1 && echo yes || echo no') | Select-Object -First 1
+$hasCoreutils = (& wsl.exe -e bash -c 'mktemp /tmp/wcs-check-XXXXXXXXX.sh >/dev/null 2>&1 && echo yes || echo no') | Select-Object -First 1
+if ($hasBash.Trim() -ne 'yes' -or $hasCoreutils.Trim() -ne 'yes') {
+    switch ($pkgCheck.Trim()) {
+        'apk' { & wsl.exe -e sh -c 'apk add --no-cache bash coreutils' | Out-Null }
+        'apt' { & wsl.exe -e sh -c 'apt-get update -qq && apt-get install -y -qq bash coreutils' | Out-Null }
+        default { Fail "No se pudo instalar bash/coreutils en la distro WSL2 (gestor de paquetes no reconocido). Instale bash y coreutils a mano." }
+    }
+    Write-PocNote 'bash + coreutils instalados en la distro WSL2 (BusyBox no los cubre)' 'config/rancher-desktop.md'
+}
+Write-Host "OK WSL2 con bash y coreutils"
+
+# DNS dentro de WSL2: sin resolución, git/apk fallan. Solo se toca si ya falla.
+$dnsOk = (& wsl.exe -e sh -c 'nslookup github.com >/dev/null 2>&1 && echo yes || echo no') | Select-Object -First 1
+if ($dnsOk.Trim() -ne 'yes') {
+    Write-PocNote 'DNS de la distro WSL2 no resolvía; se fija 1.1.1.1 en /etc/resolv.conf' 'config/rancher-desktop.md'
+    & wsl.exe -e sh -c 'echo "nameserver 1.1.1.1" > /etc/resolv.conf' | Out-Null
+    $dnsOk = (& wsl.exe -e sh -c 'nslookup github.com >/dev/null 2>&1 && echo yes || echo no') | Select-Object -First 1
+    if ($dnsOk.Trim() -ne 'yes') { Fail "Sin DNS en WSL2; ajuste el proxy/DNS (ver config\rancher-desktop.md)." }
+}
+Write-Host "OK DNS en WSL2"
+
 # --- Login registro Oracle (FR-014) ---
 $registry = 'container-registry.oracle.com'
 $loggedIn = $false

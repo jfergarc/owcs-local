@@ -17,6 +17,14 @@ try {
         throw "create-domain-inputs.yaml: 'image' debe ser $expectedImage (versions.env)."
     }
 
+    # Los scripts oficiales parsean las claves del YAML de forma literal: un comentario en la misma
+    # linea que un valor pasa a formar parte del valor (p. ej. 'HOST_PATH  # [PoC]' no es valido).
+    foreach ($name in 'create-wcsites-pv-pvc-inputs.yaml', 'create-domain-inputs.yaml') {
+        $bad = Select-String -Path (Join-Path $repo ('config\wcsites\' + $name)) -Pattern '^\s*[A-Za-z0-9_]+:\s*\S.*\s#' |
+            ForEach-Object { "$($name):$($_.LineNumber)" }
+        if ($bad) { throw "Comentario en la misma linea que un valor (los scripts oficiales lo leen como parte del valor): $($bad -join ', ')" }
+    }
+
     # (1) Secretos: pull-secret y RCU de 30-database.ps1 (se crean si faltan)
     if (-not (Invoke-Quiet kubectl -n $ns get secret ocr-pull-secret) -or -not (Invoke-Quiet kubectl -n $ns get secret "$uid-rcu-credentials")) {
         throw "Faltan ocr-pull-secret o $uid-rcu-credentials en $ns. Ejecute scripts\30-database.ps1."
@@ -25,6 +33,8 @@ try {
     # (2) Secreto de WebLogic con el script oficial
     $wl = Read-SecretFile 'weblogic-credentials'
     $wlScript = Find-WcsScript 'create-weblogic-credentials.sh'
+    # Idempotencia: el script oficial falla si el secret ya existe; se recrea con secrets/weblogic-credentials.
+    Invoke-Quiet kubectl -n $ns delete secret "$uid-weblogic-credentials" --ignore-not-found | Out-Null
     Invoke-Wsl ("'{0}' -u {1} -p {2} -n {3} -d {4}" -f $wlScript,
         (ConvertTo-ShSingle (Get-SecretValue $wl 'username' 'weblogic-credentials')),
         (ConvertTo-ShSingle (Get-SecretValue $wl 'password' 'weblogic-credentials')),
@@ -38,7 +48,8 @@ try {
     foreach ($name in 'create-wcsites-pv-pvc-inputs.yaml', 'create-domain-inputs.yaml') {
         $official = (& wsl.exe bash -lc "find '$env:WORKDIR/fmw-kubernetes/OracleWebCenterSites/kubernetes' -name '$name' | head -n 1") | Select-Object -First 1
         if ($official) {
-            $offKeys = (& wsl.exe cat $official) | ForEach-Object { if ($_ -match '^[#\s]*([A-Za-z0-9]+):') { $Matches[1] } } | Sort-Object -Unique
+            # Solo claves activas del oficial (las comentadas, y las URL de los comentarios, no cuentan).
+            $offKeys = (& wsl.exe cat $official) | ForEach-Object { if ($_ -match '^([A-Za-z0-9]+):') { $Matches[1] } } | Sort-Object -Unique
             $ours = Get-Content (Join-Path $repo ('config\wcsites\' + $name)) -Raw
             $missing = $offKeys | Where-Object { $ours -notmatch ('(?m)^[#\s]*' + $_ + ':') }
             if ($missing) { Write-Warning ("$name no define claves del oficial: " + ($missing -join ', ') + " (revisar contra el clon)") }

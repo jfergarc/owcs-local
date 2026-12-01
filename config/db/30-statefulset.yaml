@@ -46,11 +46,12 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/oracle/oradata   # [PoC] ruta de datos de las imágenes Free; confirmar contra la imagen
-          resources:   # [PoC] memoria reducida; se ajusta en T029
+          resources:   # [PoC] cerrado en T029 (2026-12-01): con limit 4Gi el pod vive en 3.98 GiB (al borde del OOMKill);
+            #            la imagen Free dimensiona SGA/PGA a partir del limite del cgroup, asi que se amplia a 6Gi.
             requests:
-              memory: 2Gi
+              memory: 3Gi
             limits:
-              memory: 4Gi
+              memory: 6Gi
           readinessProbe:
             exec:
               command: ["/bin/sh", "-c", "/opt/oracle/checkDBStatus.sh"]   # [PoC] script de las imágenes Oracle; confirmar existencia en la imagen

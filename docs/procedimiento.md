@@ -6,7 +6,7 @@ Fuente oficial: [WebCenter Sites on Kubernetes 14.1.2](https://docs.oracle.com/e
 
 Todos los comandos se ejecutan desde la raíz del repo en PowerShell 5.1, salvo indicación. Los secretos viven en `secrets/` (no versionado). Cada script de fase invoca su check al final (`scripts/verify/check-<fase>.ps1`, salida `PASS|FAIL <fase>: <detalle>`).
 
-> **Estado de validación**: los scripts se han analizado sintácticamente, pero **no se han ejecutado contra un clúster**. Los puntos marcados "se confirma en Tnnn" requieren ejecución real.
+> **Estado de validación** (2026-12-01): prerrequisitos, cluster, operador y base de datos ejecutados y en `PASS` (US1). El dominio está en ejecución/ajuste (US2); los puntos marcados "se confirma en Tnnn" requieren ejecución real.
 
 ## Prerrequisitos y proxy
 
@@ -46,6 +46,8 @@ Fuente: doc oficial "Install the WebLogic Kubernetes Operator" (R-04).
 4. Servicio/PDB real (**cerrado T021, 2026-12-01**): `FREEPDB1`, confirmado con `select name from v$services` y conexión `sys@//localhost:1521/FREEPDB1 as sysdba` dentro del pod `oracle-db-0` (ORACLE_HOME `/opt/oracle/product/26ai/dbhomeFree`). `rcuDatabaseURL` resultante: `oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1` (coincide con `config/wcsites/create-domain-inputs.yaml`).
 5. `[PoC]` Arranque en PVC `local-path`: el directorio nace como root y no aplica `fsGroup`; el tar inicial de la imagen falla (`oradata: Cannot utime/change mode`). Se resuelve con el initContainer `fix-perms` (chown 54321:54321, uid del usuario `oracle` verificado en la imagen). Un StatefulSet no sustituye un pod en CrashLoop: tras cambiar la plantilla, `kubectl -n db-ns delete pod oracle-db-0`.
 6. Entorno WSL2 (distro `rancher-desktop`, Alpine): los scripts usan `bash` y acceso a internet. Hizo falta `apk add bash` y, por fallo de DNS interno (192.168.127.1), `nameserver 1.1.1.1` en `/etc/resolv.conf`. Ambos cambios pueden perderse al reiniciar WSL/Rancher Desktop. `[PoC]`
+7. (**2026-12-01**, al ejecutar T028) La distro es Alpine con BusyBox: su `mktemp` no acepta plantillas con sufijo, y los scripts oficiales usan `mktemp /tmp/x-XXXXXXXXX.sh` (GNU coreutils), de modo que `create-pv-pvc.sh`/`create-domain.sh` fallan con `mktemp: : Invalid argument` y luego con "parámetro X missing, null or empty". Se añade `coreutils`. `00-prereqs.ps1` instala `bash` + `coreutils` y arregla el DNS de forma idempotente (ya no es un ajuste manual). `[PoC]`
+8. Dimensionado (**cerrado T029, 2026-12-01**): PVC `oracle-db-pvc` a 20Gi y `resources` a 3Gi/6Gi. Con `limits: 4Gi` el pod vivía en 3.98 GiB (al borde del `OOMKill`). Detalle en "Dimensionado y memoria".
 
 ### Registro de compatibilidad DB 23ai (FR-005)
 
@@ -73,14 +75,30 @@ Fuente: doc oficial "Create WebCenter Sites domain" (Domain on PV). Inputs versi
 1. Precondición: `check-database` (sin RCU de validación) en PASS. Coherencia: `image` de los inputs debe coincidir con `versions.env`.
 2. Secreto de WebLogic con `create-weblogic-credentials.sh` (lee `secrets/weblogic-credentials`).
 3. Copia los inputs al `$WORKDIR/inputs` (WSL2) y avisa de claves del fichero oficial que no estén en los nuestros (revisar contra el clon).
-4. PV/PVC con `create-pv-pvc.sh`. `[PoC]` HOST_PATH local en vez de NFS; tamaño reducido (oficial ≥ 250 GB) — **valor final en T029**.
+4. PV/PVC con `create-pv-pvc.sh`. `[PoC]` HOST_PATH local en vez de NFS. **Cerrado en T029 (2026-12-01)**: `weblogicDomainStorageSize: 20Gi` (oficial ≥ 250 GB). Medido tras crear el dominio: 1.2 GB en `/var/lib/wcsites/domain`; el disco del nodo tiene 923 GB libres. Se dimensiona con holgura porque un PV/PVC **no se amplía in situ**.
 5. Permisos: un pod auxiliar como root hace `chown -R 1000:0` en el volumen (usuario `oracle`, uid 1000; R-06). Idempotente.
 6. `create-domain.sh` (job RCU + domain home en el PV) y `kubectl apply` de `domain.yaml` generado y `wcs-services.yaml`.
 7. Espera Admin y managed `1/1 Running` y ejecuta `check-domain.ps1`: Domain `Available`, `domainHomeSourceType=PersistentVolume`, cluster `wcsites-cluster` **configurado** (sin `<dynamic-servers>`), ≥ 7 esquemas con prefijo `WCS`.
 
-Dimensionado `[PoC]` (R-08): Admin y Managed con heap máx. 4 GB (`javaOptions`), 1 managed, `configuredManagedServerCount: 2` (la doc es inconsistente: 5 en texto, 3 en tabla). Valores definitivos de heap/requests/PV: **T029**.
+`[PoC]` Restricción de formato de los inputs (descubierta en T028/T029, 2026-12-01): los scripts oficiales parsean el YAML de forma literal, así que **un comentario en la misma línea que un valor pasa a formar parte del valor** (`weblogicDomainStorageType: HOST_PATH  # [PoC]` → valor inválido). Los comentarios van en línea propia; `40-domain.ps1` lo rechaza. Los enumerados distinguen mayúsculas (`serverStartPolicy: IfNeeded`, no `IF_NEEDED`).
 
-Síntoma de falta de memoria: pods `OOMKilled`/`Evicted` o managed que no arranca (`kubectl -n wcsites-ns describe pod …`). Ajuste: bajar heap en `javaOptions`, subir `memory` en `.wslconfig`, o reducir la memoria de la BD (`config/db/30-statefulset.yaml`).
+### Dimensionado y memoria (T029, 2026-12-01)
+
+Valores cerrados por medición con el dominio en `Running` (host de 32 GB; WSL2 con 20 GB, R-08):
+
+| Elemento | Valor final | Medición / motivo |
+|----------|-------------|-------------------|
+| Heap Admin y Managed | `-Xms2g -Xmx4g` | Arranca estable; `kubectl top` da 3.2 GB (Admin) y 3.5 GB (managed) en reposo |
+| `serverPodMemoryRequest` / `Limit` | 5G / 7G | El RSS real supera el heap (metaspace, code cache, hilos) |
+| `configuredManagedServerCount` | 2 | La doc es inconsistente (5 en texto, 3 en tabla); 1 replicado con 32 GB |
+| BD: `requests` / `limits` | 3Gi / 6Gi | Con `limits: 4Gi` el pod vivía en 3.98 GiB — al borde del `OOMKill`. La imagen Free dimensiona SGA/PGA desde el límite del cgroup, así que se amplió |
+| PV/PVC de dominio y PVC de BD | 20Gi cada uno | Dominio 1.2 GB; BD 4.5 GB sin esquemas RCU. No se amplían in situ |
+
+Suma de `limits` del nodo: 7+7 (servidores) + 6 (BD) + ~0.6 (operador, Traefik) = 20.6 GB, ligeramente por encima de los 19.5 GiB asignables → sobreventa declarada y aceptada en un entorno mono-inquilino; los `requests` (13 GiB, 67 %) son los que gobiernan la planificación. Comprobación: `kubectl describe node <nodo> | sed -n '/Allocated resources/,/Events/p'`.
+
+`[PoC]` El cambio de recursos de la BD se aplicó con `kubectl apply` del StatefulSet renderizado (`30-database.ps1` sustituye `__DB_IMAGE__`/`__DB_IMAGE_TAG__`); un StatefulSet no reinicia el pod solo por cambiar `resources` en algunos casos, así que se verificó con `kubectl -n db-ns get pod oracle-db-0` y `check-database.ps1`. Los tamaños de PV/PVC **no** se aplican al entorno ya creado: rigen la próxima reinstalación (T043).
+
+Síntoma de falta de memoria: pods `OOMKilled`/`Evicted` o managed que no arranca (`kubectl -n wcsites-ns describe pod …`), y en la BD `ORA-04030`/salida del pod en `CrashLoopBackOff`. Ajuste, por orden: bajar heap en `javaOptions`, subir `memory` en `.wslconfig` (16–20 GB, R-08), o subir `limits` de la BD en `config/db/30-statefulset.yaml`.
 
 ### Reinicio de un pod y datos (US2.2) — pendiente de ejecución (T030)
 
@@ -91,6 +109,8 @@ kubectl -n wcsites-ns get pods -w                  # esperar 1/1 Running
 ```
 
 PV perdido/corrupto: síntomas `pv-perms-fix` en `Failed`, `create-domain` que falla al encontrar `domainHome` inconsistente, o el Admin que no arranca por `config.xml` ausente. Acción: limpieza (ver "Limpieza") y recrear.
+
+Observado en T029 (2026-12-01): al reiniciar el pod de la BD (`kubectl apply` de `30-statefulset.yaml` con nuevos `resources`), Admin y managed siguieron `1/1 Running` con 0 reinicios y `check-domain.ps1` volvió a PASS en cuanto la BD estuvo `Ready`. Evidencia útil para R-12/T043.
 
 ## Ingress
 

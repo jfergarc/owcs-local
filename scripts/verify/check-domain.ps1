@@ -34,11 +34,11 @@ try {
 
     # Esquemas RCU con prefijo presentes (la contraseña se lee dentro del pod de la BD)
     $px = $v['RCU_SCHEMA_PREFIX']
-    $sql = 'echo "select count(*) from dba_users where username like ''{0}\_%'' escape ''\'';" | sqlplus -s -L -S "sys/$ORACLE_PWD@//localhost:1521/FREEPDB1 as sysdba"' -f $px
-    $svc = (Read-VersionsEnv -Require @('DB_SERVICE'))['DB_SERVICE']
-    $sql = $sql -replace 'FREEPDB1', $svc
-    $out = (& kubectl -n $v['DB_NS'] exec oracle-db-0 -- sh -c $sql) -join ' '
-    $n = [int]([regex]::Match($out, '\d+').Value)
+    $sql = "select count(*) as n from dba_users where username like '$px\_%' escape '\'"
+    $out = Invoke-DbSql -Sql $sql
+    $m = [regex]::Match($out, '(?m)^\s*(\d+)\s*$')
+    if (-not $m.Success) { Write-CheckResult $phase FAIL "no se pudo consultar los esquemas $px (salida: $out)" }
+    $n = [int]$m.Groups[1].Value
     if ($n -lt 7) { Write-CheckResult $phase FAIL "solo $n esquemas con prefijo $px (se esperan >= 7: STB, OPSS, IAU, IAU_APPEND, IAU_VIEWER, WLS, WCSITES)" }
 
     Write-CheckResult $phase PASS "Admin y $(@($managed).Count) managed 1/1, Domain Available, cluster configurado, $n esquemas $px"

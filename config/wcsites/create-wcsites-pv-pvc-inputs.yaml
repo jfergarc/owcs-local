@@ -3,12 +3,17 @@
 # respecto al fichero homónimo del clon (esas claves deben revisarse contra la versión clonada).
 #
 # [PoC] Doc oficial: almacenamiento NFS y >= 250 GB. Aquí: HOST_PATH local en el nodo de Rancher Desktop y tamaño reducido.
-# TODO(clarificación): tamaño y ruta definitivos se cierran en T029; no se inventan valores finales.
+# Cerrado en T029 (2026-12-01): no se puede ampliar un PV/PVC in situ, así que se dimensiona con holgura desde el inicio.
+# Medido tras crear el dominio: 1.2 GB en /var/lib/wcsites/domain (domain home). El disco del nodo tiene 923 GB libres.
+# Los scripts oficiales parsean el YAML de forma literal: NO poner comentarios en la misma línea que un valor.
 version: create-weblogic-sample-domain-pv-pvc-inputs-v1
 baseName: domain
 domainUID: wcsitesinfra
 namespace: wcsites-ns
-weblogicDomainStorageType: HOST_PATH            # [PoC] oficial: NFS
-weblogicDomainStoragePath: /var/lib/wcsites/domain   # [PoC] ruta en el nodo; permisos uid 1000 se corrigen en 40-domain.ps1
+# [PoC] oficial: NFS
+weblogicDomainStorageType: HOST_PATH
+# [PoC] ruta en el nodo; los permisos para uid 1000 se corrigen en 40-domain.ps1
+weblogicDomainStoragePath: /var/lib/wcsites/domain
 weblogicDomainStorageReclaimPolicy: Retain
-weblogicDomainStorageSize: 10Gi                 # TODO(T029): ajustar (oficial >= 250Gi)
+# Cerrado en T029: el dominio solo ocupa 1.2 GB, pero un PV/PVC no se amplía in situ, así que se dimensiona con holgura (oficial >= 250Gi).
+weblogicDomainStorageSize: 20Gi

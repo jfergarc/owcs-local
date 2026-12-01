@@ -10,11 +10,7 @@ $phase = 'all'
 try {
     $v = Read-VersionsEnv -Require @('DB_NS', 'DB_SERVICE')
 
-    function Invoke-DbSql([string]$Sql) {
-        # La contraseña se lee dentro del pod ($ORACLE_PWD); no pasa por esta sesión.
-        $cmd = 'printf "%s\n" "{0}" | sqlplus -s -L "sys/$ORACLE_PWD@//localhost:1521/{1} as sysdba"' -f $Sql, $v['DB_SERVICE']
-        return (& kubectl -n $v['DB_NS'] exec oracle-db-0 -- sh -c $cmd) -join "`n"
-    }
+    # Invoke-DbSql viene de scripts\lib\common.ps1 (el SQL viaja en base64; ver allí el porqué).
 
     if ($Seed) {
         $o = Invoke-DbSql "create table system.owcs_seed (v varchar2(40)); insert into system.owcs_seed values ('centinela'); commit; select 'SEED_OK' from dual;"

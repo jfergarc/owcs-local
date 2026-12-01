@@ -129,6 +129,34 @@ function Invoke-Kubectl {
     return ($out -join "`n")
 }
 
+function Invoke-DbSql {
+    <#
+    Ejecuta SQL en el pod de la BD y devuelve la salida de sqlplus como texto.
+    La contraseña se expande DENTRO del pod ($ORACLE_PWD): nunca pasa por esta sesión ni se imprime.
+    [PoC] PS 5.1 elimina las comillas dobles al pasar argumentos a ejecutables nativos, lo que rompía
+    las consultas (sh recibía 'echo select ...' sin comillas). El SQL viaja codificado en base64 y se
+    decodifica dentro del pod, así no hay que escapar comillas ni '$'. Las dobles se envían como \".
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Sql,
+        [string]$Namespace,
+        [string]$Service,
+        [string]$Pod = 'oracle-db-0',
+        [string]$Container = 'oracle-db'
+    )
+    $v = Read-VersionsEnv -Require @('DB_NS', 'DB_SERVICE')
+    if (-not $Namespace) { $Namespace = $v['DB_NS'] }
+    if (-not $Service) { $Service = $v['DB_SERVICE'] }
+    # sqlplus ejecuta el buffer solo al ver el terminador: sin ';' y con EOF no llega a ejecutar nada.
+    $Sql = $Sql.TrimEnd()
+    if (-not $Sql.EndsWith(';')) { $Sql += ';' }
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Sql + "`n"))
+    $cmd = 'echo \"{0}\" | base64 -d | sqlplus -s -L -S \"sys/$ORACLE_PWD@//localhost:1521/{1} as sysdba\"' -f $b64, $Service
+    $out = & kubectl -n $Namespace exec $Pod -c $Container -- sh -c $cmd
+    if ($LASTEXITCODE -ne 0) { throw "consulta SQL en la BD falló (código $LASTEXITCODE): $out" }
+    return ($out -join "`n")
+}
+
 function Test-ChildCheck {
     <# Ejecuta un script de check (hijo) y devuelve $true si salió con 0. #>
     param([Parameter(Mandatory)][string]$Script, [string[]]$Arguments = @())

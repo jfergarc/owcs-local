@@ -17,11 +17,9 @@ try {
     $phasePvc = Invoke-Kubectl -n $ns get pvc oracle-db-pvc -o jsonpath='{.status.phase}'
     if ($phasePvc -ne 'Bound') { Write-CheckResult $phase FAIL "PVC oracle-db-pvc en estado $phasePvc (se esperaba Bound)" }
 
-    # La contraseña se lee dentro del pod ($ORACLE_PWD); no pasa por esta sesión.
-    # Sin comillas dobles: PS 5.1 las elimina al pasar argumentos a ejecutables nativos.
-    $sql = 'echo select\ 424242\ from\ dual\; | sqlplus -s -L sys/$ORACLE_PWD@//localhost:1521/{0}\ as\ sysdba' -f $v['DB_SERVICE']
-    $out = & kubectl -n $ns exec oracle-db-0 -c oracle-db -- sh -c $sql
-    if (($out -join "`n") -notmatch '424242') { Write-CheckResult $phase FAIL "sin conexión SQL al servicio $($v['DB_SERVICE'])" }
+    # La contraseña se lee dentro del pod ($ORACLE_PWD); no pasa por esta sesión (ver Invoke-DbSql).
+    $out = Invoke-DbSql -Sql 'select 424242 as centinela from dual'
+    if ($out -notmatch '424242') { Write-CheckResult $phase FAIL "sin conexión SQL al servicio $($v['DB_SERVICE'])" }
 
     if (-not $SkipRcuValidation) {
         & (Join-Path $PSScriptRoot '..\lib\rcu-validate.ps1')

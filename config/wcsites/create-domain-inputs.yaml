@@ -1,44 +1,83 @@
 # Inputs de create-domain.sh (fmw-kubernetes/OracleWebCenterSites/kubernetes/create-wcsites-domain/domain-home-on-pv/).
-# Fuente: doc oficial "Create WebCenter Sites domain" (Domain on PV). 40-domain.ps1 avisa si faltan claves
-# respecto al fichero homónimo del clon.
+# Fuente: doc oficial "Create WebCenter Sites domain" (Domain on PV) y el fichero homonimo del clon (ref FMW_K8S_REF).
+# 40-domain.ps1 avisa si faltan claves respecto al oficial y rechaza comentarios en la misma linea que un valor
+# (los scripts oficiales los leen como parte del valor).
 version: create-weblogic-sample-domain-inputs-v1
+
+sslEnabled: false
+adminPort: 7001
+adminServerSSLPort: 7002
+adminAdministrationPort: 9002
+adminServerName: adminserver
+
 domainUID: wcsitesinfra
 namespace: wcsites-ns
 domainHome: /u01/oracle/user_projects/domains/wcsitesinfra
 domainHomeSourceType: PersistentVolume
 
+# Legal: Never | IfNeeded | AdminOnly
+serverStartPolicy: IfNeeded
+
+# Cluster CONFIGURADO (no dinamico; constitucion IV).
+clusterName: wcsites-cluster
+# La doc oficial es inconsistente (5 en texto, 3 en la tabla); aqui 2: minimo para 32 GB de RAM. [PoC]
+configuredManagedServerCount: 2
+initialManagedServerReplicas: 1
+managedServerNameBase: wcsites-server
+managedServerPort: 7103
+managedServerSSLPort: 7104
+managedServerAdministrationPort: 9111
+
 # R-10: nombre completo del registro con tag fijado (versions.env: WCS_IMAGE_TAG). Nunca tag flotante.
-image: container-registry.oracle.com/middleware/webcentersites:14.1.2.0.0
+image: container-registry.oracle.com/middleware/webcentersites:14.1.2.0-jdk17-ol8-241205
 imagePullPolicy: IfNotPresent
 imagePullSecretName: ocr-pull-secret
 
+productionModeEnabled: true
+secureEnabled: false
 weblogicCredentialsSecretName: wcsitesinfra-weblogic-credentials
-rcuCredentialsSecret: wcsitesinfra-rcu-credentials
-
-adminServerName: AdminServer
-adminPort: 7001
-serverStartPolicy: IF_NEEDED
-
-# Cluster CONFIGURADO (no dinámico; constitución IV).
-clusterName: wcsites-cluster
-managedServerNameBase: wcsites-server
-managedServerPort: 7103
-initialManagedServerReplicas: 1
-# La doc oficial es inconsistente (5 en texto, 3 en tabla); fijado explícito y mínimo para 32 GB. [PoC]
-configuredManagedServerCount: 2
-
-# RCU. rcuDatabaseURL: formato host:puerto/servicio (R-05; el servicio se confirma en T021).
-rcuSchemaPrefix: WCS
-rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
-
-persistentVolumeClaimName: wcsitesinfra-domain-pvc
-domainPVMountPath: /u01/oracle/user_projects
-
-exposeAdminT3Channel: false
-exposeAdminNodePort: false
 includeServerOutInPodLog: true
 httpAccessLogInLogHome: true
+logHome: /u01/oracle/user_projects/logs/wcsitesinfra
 
-# [PoC] Dimensionado reducido por 32 GB de RAM (R-08). Oficial: 2 managed x 16 GB.
-# Heap Admin y Managed 4 GB máx. Valores definitivos por prueba en T029 (clarificación técnica, no de negocio).
+t3ChannelPort: 30012
+exposeAdminT3Channel: false
+adminNodePort: 30701
+exposeAdminNodePort: false
+unicastPort: 50000
+
+# [PoC] Dimensionado reducido por 32 GB de RAM (R-08). Oficial: 2 managed x 16 GB (request) / 20 GB (limit).
+# request/limit < heap de javaOptions no arranca. Cerrado en T029 (2026-12-01) por medición: Admin 3.2 GB y
+# managed 3.5 GB en reposo (kubectl top), con 4 GB de heap por servidor. Suma de limits del nodo (2x7G + 4G BD
+# + 0.6G operador/traefik) = 18.6 GB de 20 GB asignados a WSL2: cabe sin sobreventa peligrosa.
+serverPodMemoryRequest: "5G"
+serverPodMemoryLimit: "7G"
+serverPodCpuRequest: "1000m"
+serverPodCpuLimit: "2000m"
+
+# [PoC] Heap Admin y Managed (una sola opcion javaOptions para ambos). Cerrado en T029 (2026-12-01): 2/4 GB
+# arranca estable con 1 managed en 20 GB de WSL2 y no hubo OOMKilled ni Evicted. El JVM anade metaspace,
+# code cache y hilos: el RSS real (~3.5 GB) supera el heap, de ahi requests de 5 GB.
 javaOptions: -Dweblogic.StdoutDebugEnabled=false -Xms2g -Xmx4g
+
+# PV/PVC del dominio (creados con create-pv-pvc.sh; inputs en create-wcsites-pv-pvc-inputs.yaml).
+persistentVolumeClaimName: wcsitesinfra-domain-pvc
+domainPVMountPath: /u01/oracle/user_projects
+createDomainScriptsMountPath: /u01/weblogic
+createDomainScriptName: create-domain-job.sh
+createDomainFilesDir: wlst
+
+# RCU. rcuDatabaseURL: formato host:puerto/servicio (R-05; servicio confirmado en T021).
+rcuSchemaPrefix: WCS
+rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
+rcuCredentialsSecret: wcsitesinfra-rcu-credentials
+
+# [PoC] Balanceador: valores locales provisionales; el ingress real se cierra en 50-ingress.ps1 (T034, R-07).
+loadBalancerHostName: wcsites.local
+loadBalancerPortNumber: 30305
+loadBalancerProtocol: http
+# Legal: traefik | nginx
+loadBalancerType: traefik
+
+# Sites de ejemplo: no se instalan.
+sitesSamples: false
