@@ -23,7 +23,8 @@ try {
 
     # Ficheros de config con desviación deben llevar [PoC]
     foreach ($f in 'config\db\10-pvc.yaml', 'config\db\30-statefulset.yaml', 'config\wcsites\create-wcsites-pv-pvc-inputs.yaml',
-                   'config\wcsites\create-domain-inputs.yaml', 'config\wcsites\ingress-values.yaml', 'config\rancher-desktop.md') {
+                   'config\wcsites\create-domain-inputs.yaml', 'config\wcsites\ingress-values.yaml', 'config\rancher-desktop.md',
+                   'config\wcsites\domain-initcontainer-patch.yaml.tmpl') {
         if (-not (Test-Path $f)) { $fail += "falta $f"; continue }
         if (-not (Select-String -Path $f -Pattern '\[PoC\]' -Quiet)) { $fail += "$f sin marca [PoC]" }
     }

@@ -130,6 +130,21 @@ Fuente: doc oficial "Configure an Ingress (Traefik)" + chart `ingress-per-domain
 
 Guía manual en [`scripts/60-sites-config.md`](../scripts/60-sites-config.md) (`sitesconfigsetup`, reinicio del managed con N=1, `cookieserver.validnames=JSESSIONID,sticky`, login, contenido de prueba). Check: `scripts/verify/check-sites-config.ps1 -Port <n>` (confirmaciones + `curl /sites/` + tiempo SC-004).
 
+### Prerequisito: la config del dominio debe estar inicializada (T036, 2026-12-01)
+
+`[PoC]` El `domain.yaml` que genera `create-domain.sh` **no incluye** el initContainer `server-config-update` que el propio script oficial inserta (`create-domain.sh` lo añade con un `sed` que en la ref clonada no surte efecto). Sin ese initContainer, `server-config-update.sh` nunca se ejecuta y quedan sin resolver:
+
+- `@hostname@`, `@portnumber@`, `@CSConnectPrefix@`, `@context-path@`, `@unique_id@` en `cas.properties`, `customBeans.xml` y `host.properties`;
+- los valores de `config/fmwconfig/wcsconfig/wcs_properties_bootstrap.ini`.
+
+Síntoma: el asistente `sitesconfigsetup` falla con **HelloCS / Ping DB / DB Permissions** en el paso final. El log del managed lo dice explícitamente: `URL http://<hostname>:<portnumber>/sites/version.jsp` → `HttpHostConnectException: Connection refused`, y las tres comprobaciones se hacen sobre esa URL.
+
+Lo resuelve `40-domain.ps1`, que **inyecta el initContainer** en el `Domain` (`spec.serverPod.initContainers`) — es idempotente: el script oficial se salta el trabajo si ya existe `updated.txt`.
+
+**El host del balanceador debe ser resoluble DENTRO del pod.** El asistente comprueba desde el propio servidor gestionado, así que `localhost` apunta a su loopback (Connection refused = los 3 FAIL). `loadBalancerHostName`/`loadBalancerPortNumber` en `config/wcsites/create-domain-inputs.yaml` se fijan a `traefik.kube-system.svc.cluster.local` y `80` (el Service de Traefik de k3s). Verificado desde el pod: `/sites/version.jsp` responde **200**. Opcional: añadir `127.0.0.1 traefik.kube-system.svc.cluster.local` al fichero `hosts` de Windows para que los enlaces absolutos que genere WCS abran desde el navegador.
+
+`[PoC]` Pendiente de la ref clonada: `server-config-update.sh` invoca `python` para configurar los puertos de caché (`SITES_CACHE_PORTS`) y en la imagen no existe (`python: command not found`); y no sustituye `@context-path@` ni `@username@`/`@password@` en `cas.properties`, ni los marcadores de `auth-wls/SSOConfig.xml` y `auth-idcs/SSOConfig.xml` (solo aplican con SSO). Ninguno de esos huecos afecta al flujo de la spec (sin SSO), pero quedan registrados.
+
 ## Limpieza
 
 `scripts/clean.ps1 -Level Partial|Total [-Force]` (Total pide escribir `BORRAR TODO` o `-Force`).

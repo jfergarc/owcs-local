@@ -1,0 +1,17 @@
+# [PoC] Parche que 40-domain.ps1 aplica al Domain: el domain.yaml generado por create-domain.sh no trae
+# este initContainer (su sed no surte efecto en la ref clonada) y sin el la config de WCS queda a medias.
+# Tokens sustituidos desde versions.env y config/wcsites/create-domain-inputs.yaml.
+spec:
+  serverPod:
+    initContainers:
+    - name: server-config-update
+      image: __IMAGE__
+      env:
+      - name: DOMAIN_UID
+        value: __DOMAIN_UID__
+      - name: ADMIN_SERVER_NAME
+        value: __ADMIN_NAME__
+      command: ["bash", "-c", "__DOMAIN_HOME__/server-config-update.sh"]
+      volumeMounts:
+      - name: weblogic-domain-storage-volume
+        mountPath: /u01/oracle/user_projects

@@ -72,11 +72,12 @@ rcuSchemaPrefix: WCS
 rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
 rcuCredentialsSecret: wcsitesinfra-rcu-credentials
 
-# [PoC] Balanceador: cerrado en T035 (2026-12-01). Estas dos claves se graban en la config de WCS
-# (oracle.wcsites.hostname/portnumber en wcs_properties_bootstrap.ini) al crear el dominio, asi que deben
-# apuntar al acceso real (Traefik de k3s por localhost:80). Con el valor provisional anterior (wcsites.local:30305)
-# las URLs que generaba WCS no eran navegables.
-loadBalancerHostName: localhost
+# [PoC] Balanceador: cerrado en T035/T036 (2026-12-01). Estas claves se graban en la config de WCS
+# (oracle.wcsites.hostname/portnumber) y las usa el asistente sitesconfigsetup, que hace sus
+# comprobaciones DESDE DENTRO del pod: con 'localhost' apuntaba al loopback del propio pod y fallaban
+# HelloCS/Ping DB/DB Permissions (Connection refused). El nombre debe resolver en el cluster y llevar a
+# Traefik, de ahi el FQDN del Service de k3s (verificado: /sites/version.jsp responde 200).
+loadBalancerHostName: traefik.kube-system.svc.cluster.local
 loadBalancerPortNumber: 80
 loadBalancerProtocol: http
 # Legal: traefik | nginx

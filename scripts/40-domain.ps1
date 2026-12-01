@@ -105,6 +105,27 @@ spec:
     $svcYaml = Find-WcsScript 'wcs-services.yaml'
     Invoke-Wsl "kubectl apply -f '$svcYaml'"
 
+    # (6b) initContainer server-config-update. [PoC] create-domain.sh lo inserta con un sed que en la ref
+    # clonada no surte efecto: sin el, server-config-update.sh no corre y quedan sin sustituir los
+    # marcadores @hostname@/@portnumber@/... de cas.properties y customBeans.xml, ademas de
+    # wcs_properties_bootstrap.ini. El asistente sitesconfigsetup falla entonces (HelloCS/Ping DB).
+    # El script oficial es idempotente (se salta el trabajo si existe updated.txt).
+    $patch = Join-Path (Get-RepoRoot) 'out\domain-initcontainer-patch.yaml'
+    $domCfg = @{}
+    foreach ($line in Get-Content $domInputs) {
+        if ($line -match '^([A-Za-z0-9_]+):\s*(\S.*)$') { $domCfg[$Matches[1]] = $Matches[2].Trim() }
+    }
+    $tk = @{
+        __IMAGE__       = $expectedImage
+        __DOMAIN_UID__  = $uid
+        __ADMIN_NAME__  = $domCfg['adminServerName']
+        __DOMAIN_HOME__ = $domCfg['domainHome']
+    }
+    Get-RenderedYaml (Join-Path (Get-RepoRoot) 'config\wcsites\domain-initcontainer-patch.yaml.tmpl') $tk |
+        Set-Content -Path $patch -Encoding ASCII
+    Write-PocNote 'initContainer server-config-update anadido al Domain (el domain.yaml generado no lo trae)' 'create-domain.sh / R-09'
+    Invoke-Wsl "kubectl -n $ns patch domain $uid --type merge --patch-file '$(ConvertTo-WslPath $patch)'"
+
     # (7) Esperar Ready
     Write-Host "Esperando Admin y managed Ready (varios minutos)..."
     $deadline = (Get-Date).AddMinutes(60)
