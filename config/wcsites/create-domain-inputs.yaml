@@ -72,9 +72,12 @@ rcuSchemaPrefix: WCS
 rcuDatabaseURL: oracle-db.db-ns.svc.cluster.local:1521/FREEPDB1
 rcuCredentialsSecret: wcsitesinfra-rcu-credentials
 
-# [PoC] Balanceador: valores locales provisionales; el ingress real se cierra en 50-ingress.ps1 (T034, R-07).
-loadBalancerHostName: wcsites.local
-loadBalancerPortNumber: 30305
+# [PoC] Balanceador: cerrado en T035 (2026-12-01). Estas dos claves se graban en la config de WCS
+# (oracle.wcsites.hostname/portnumber en wcs_properties_bootstrap.ini) al crear el dominio, asi que deben
+# apuntar al acceso real (Traefik de k3s por localhost:80). Con el valor provisional anterior (wcsites.local:30305)
+# las URLs que generaba WCS no eran navegables.
+loadBalancerHostName: localhost
+loadBalancerPortNumber: 80
 loadBalancerProtocol: http
 # Legal: traefik | nginx
 loadBalancerType: traefik

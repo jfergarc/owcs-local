@@ -118,14 +118,13 @@ Observado en T029 (2026-12-01): al reiniciar el pod de la BD (`kubectl apply` de
 
 Fuente: doc oficial "Configure an Ingress (Traefik)" + chart `ingress-per-domain` (R-07).
 
-`scripts/50-ingress.ps1 -Port <n> [-UseK3sTraefik]`:
+`scripts/50-ingress.ps1 -Port <n> [-UseK3sTraefik]`. **Cerrado en T035 (2026-12-01): `50-ingress.ps1 -Port 80 -UseK3sTraefik`** (en PASS con `/console=307`, `/sites/sitesconfigsetup=200`).
 
-- Si Rancher Desktop tiene Traefik activo en `kube-system`, el script se detiene con las dos opciones (desactivarlo en Preferences, o `-UseK3sTraefik`). `[PoC]` evita choque de CRDs.
-- Instala Traefik por Helm (ns `traefik`, `NodePort`). **Pendiente T034/T035**: fijar `TRAEFIK_CHART_VERSION` en `versions.env` (Traefik ≥ 2.2.1 según doc) y validar que Rancher Desktop expone el NodePort en `localhost` y que el chart acepta regla sin host.
-- Instala `ingress-per-domain` con `config/wcsites/ingress-values.yaml` (NONSSL, sin hostname).
-- Check `ingress`: `curl http://localhost:<puerto>/console` y `/sites/sitesconfigsetup` con 200/302.
-
-Puerto por defecto de la doc: 30305 `[PoC]` (valor final en T035).
+- `[PoC]` Rancher Desktop trae Traefik activo en `kube-system` (imagen `rancher/mirrored-library-traefik:2.11.20`, ns `kube-system`). Se **reutiliza** con `-UseK3sTraefik` en vez de instalar otro por Helm: evita el choque de CRDs y una copia extra del proxy. Sin ese flag el script se detiene con las dos opciones.
+- Puerto: **80**. El `svclb-traefik` publica `hostPort: 80` en el nodo y Rancher Desktop lo expone en `localhost`; no hizo falta ningun NodePort (el NodePort aleatorio 32542 **no** es accesible desde Windows). `TRAEFIK_CHART_VERSION` queda vacio: la rama de instalacion por Helm no se usa.
+- El chart `ingress-per-domain` con `traefik.hostname: ""` genera una regla **sin host**, que es lo que permite entrar por `localhost`; queda validado que Traefik 2.11 la acepta. Detalle de claves en `config/wcsites/ingress-values.yaml` (`sslType`, no `tls`).
+- `[PoC]` Helm dentro de WSL2 necesita `KUBECONFIG` explicito: en la distro `kubectl` es un enlace al binario de k3s (usa `/etc/rancher/k3s/k3s.yaml`), pero `helm` no lo adivina y falla con `dial tcp 127.0.0.1:8080: connect: connection refused`. Lo resuelve `Get-WslKubeConfig` (`scripts/lib/common.ps1`).
+- `[PoC]` Hallazgo (T035): `loadBalancerHostName`/`loadBalancerPortNumber` de los inputs del dominio **no llegan al dominio en ejecucion**. `create-domain.sh` los graba en el script `server-config-update.sh` del PV y lo inserta como initContainer `server-config-update` en el `domain.yaml` generado, pero en la version clonada (`FMW_K8S_REF`) ese initContainer **no aparece** en el YAML generado, asi que el script nunca se ejecuta. Consecuencia: en `config/fmwconfig/servers/*/config/wcs_properties_bootstrap.ini` las claves `oracle.wcsites.hostname` y `oracle.wcsites.portnumber` quedan **vacias**, de modo que WCS construye las URLs con el host de la peticion (funciona por `localhost`). Los inputs se dejaron igualmente en `localhost:80` para que coincidan con el acceso real si ese initContainer llega a ejecutarse.
 
 ## Configuración de Sites
 

@@ -157,6 +157,19 @@ function Invoke-DbSql {
     return ($out -join "`n")
 }
 
+function Get-WslKubeConfig {
+    <#
+    Ruta del kubeconfig DENTRO de WSL2. [PoC] En la distro de Rancher Desktop 'kubectl' es un enlace al
+    binario de k3s, que usa /etc/rancher/k3s/k3s.yaml; 'helm' no lo adivina y falla con
+    'dial tcp 127.0.0.1:8080: connect: connection refused'. Helm necesita KUBECONFIG explícito.
+    #>
+    # Sin comillas dobles directas: PS 5.1 las elimina al pasar argumentos a ejecutables nativos y
+    # '[' -n ]' seria verdadero con KUBECONFIG vacio (devolveria cadena vacia en vez de la ruta).
+    $p = (& wsl.exe bash -lc 'if [ -n \"$KUBECONFIG\" ]; then echo \"$KUBECONFIG\"; elif [ -f /etc/rancher/k3s/k3s.yaml ]; then echo /etc/rancher/k3s/k3s.yaml; elif [ -f \"$HOME/.kube/config\" ]; then echo \"$HOME/.kube/config\"; fi') | Select-Object -First 1
+    if (-not $p) { throw "No se encontró kubeconfig dentro de WSL2; helm lo necesita (ver config\rancher-desktop.md)." }
+    return $p.Trim()
+}
+
 function Test-ChildCheck {
     <# Ejecuta un script de check (hijo) y devuelve $true si salió con 0. #>
     param([Parameter(Mandatory)][string]$Script, [string[]]$Arguments = @())

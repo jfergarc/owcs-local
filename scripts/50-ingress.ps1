@@ -23,18 +23,21 @@ try {
     $wslCfg = ConvertTo-WslPath (Join-Path (Get-RepoRoot) 'config\wcsites')
     Invoke-Wsl "mkdir -p inputs && cp -f '$wslCfg/ingress-values.yaml' inputs/"
 
+    # Helm dentro de WSL2 necesita KUBECONFIG explicito (kubectl es 'k3s kubectl' y usa /etc/rancher/k3s/k3s.yaml).
+    $kcfg = Get-WslKubeConfig
+
     if (-not $UseK3sTraefik) {
         $v2 = Read-VersionsEnv -Require @('TRAEFIK_CHART_VERSION')
         Write-PocNote "Traefik instalado por Helm con Service NodePort $Port" 'doc oficial, Traefik >= 2.2.1; research.md R-07'
-        Invoke-Wsl "helm repo add traefik https://traefik.github.io/charts --force-update && helm repo update"
-        $helmCmd = ("helm upgrade --install traefik traefik/traefik --version '{0}' --namespace traefik --create-namespace " +
+        Invoke-Wsl "export KUBECONFIG='$kcfg'; helm repo add traefik https://traefik.github.io/charts --force-update && helm repo update"
+        $helmCmd = ("export KUBECONFIG='$kcfg'; helm upgrade --install traefik traefik/traefik --version '{0}' --namespace traefik --create-namespace " +
             "--set service.type=NodePort --set ports.web.nodePort={1} --set ports.web.exposedPort={1} --wait --timeout 5m") -f $v2['TRAEFIK_CHART_VERSION'], $Port
         Invoke-Wsl $helmCmd
     }
 
     $chart = (& wsl.exe bash -lc "find '$env:WORKDIR/fmw-kubernetes/OracleWebCenterSites/kubernetes/charts' -type d -name ingress-per-domain | head -n 1") | Select-Object -First 1
     if (-not $chart) { throw "No se encontró el chart ingress-per-domain en el clon de fmw-kubernetes." }
-    Invoke-Wsl "helm upgrade --install $($v['DOMAIN_UID'])-ingress '$($chart.Trim())' --namespace $ns -f inputs/ingress-values.yaml"
+    Invoke-Wsl "export KUBECONFIG='$kcfg'; helm upgrade --install $($v['DOMAIN_UID'])-ingress '$($chart.Trim())' --namespace $ns -f inputs/ingress-values.yaml"
 } catch {
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
