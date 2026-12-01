@@ -114,6 +114,22 @@ PV perdido/corrupto: síntomas `pv-perms-fix` en `Failed`, `create-domain` que f
 
 Observado en T029 (2026-12-01): al reiniciar el pod de la BD (`kubectl apply` de `30-statefulset.yaml` con nuevos `resources`), Admin y managed siguieron `1/1 Running` con 0 reinicios y `check-domain.ps1` volvió a PASS en cuanto la BD estuvo `Ready`. Evidencia útil para R-12/T043.
 
+### Segundo servidor gestionado (2 réplicas) — **verificado 2026-12-01**
+
+`[PoC]` El cluster arranca con 1 réplica (`initialManagedServerReplicas: 1`). Para pasar a 2:
+
+```powershell
+kubectl -n wcsites-ns scale cluster wcsitesinfra-wcsites-cluster --replicas=2
+```
+
+Hallazgos (no hay respaldo en la doc oficial; medidos en este entorno):
+
+- **El operador tarda 1-2 min en reconciliar** cada cambio del `Cluster`/`Domain` (`status.observedGeneration` va por detrás de `metadata.generation`); no es un fallo.
+- **`wcsites-server2` entraba en bucle de reinicios (exit 137)**: la liveness probe que genera el operador (`initialDelaySeconds=30`, `timeoutSeconds=5`, `failureThreshold=1`) es más corta que el arranque de WCS (~3 min, CPU al límite de 2000m). No fue OOM (`dmesg` limpio, sin `MemoryPressure`). La causa se infiere por el patrón temporal, no se comprobó con la traza del script de la sonda.
+- **Corrección**: `config/wcsites/domain-server2-liveness-patch.yaml` (`initialDelaySeconds=300`, `periodSeconds=60`, `timeoutSeconds=30`, `failureThreshold=5`) aplicado por `40-domain.ps1` (paso 6c) solo a `wcsites-server2` vía `spec.managedServers`; `adminserver` y `server1` no se reiniciaron. Resultado: `server2` `1/1` con 0 reinicios en ~3 min y `check-domain.ps1` en PASS (Admin + 2 managed).
+- **Un pod con la sonda antigua no se reemplaza solo** al cambiar `managedServers`: hubo que borrarlo (`kubectl delete pod`). Tras el borrado el operador no lo recreó hasta cambiar `spec.replicas` (1 → 2); anotar el `Domain` no bastó.
+- **Pendientes**: `scale` solo cambia el `Cluster` en vivo; `40-domain.ps1` sigue creando 1 réplica (no se cambió `initialManagedServerReplicas`). Con 2 managed los `requests` del nodo rondan el 90 % y el CAS interno (T049) apunta al propio pod, por lo que un ticket emitido por un servidor y validado por el otro puede reabrir el bucle `ERR_TOO_MANY_REDIRECTS`: **sin validar**, y `60-sites-config.md` asume N=1.
+
 ## Ingress
 
 Fuente: doc oficial "Configure an Ingress (Traefik)" + chart `ingress-per-domain` (R-07).

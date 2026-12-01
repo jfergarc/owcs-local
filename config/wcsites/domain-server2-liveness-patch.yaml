@@ -1,0 +1,17 @@
+# [PoC] Parche que 40-domain.ps1 aplica al Domain (merge patch) para el 2.o servidor gestionado.
+# Sin el, wcsites-server2 se reinicia en bucle durante el arranque (exit 137): la liveness probe que genera
+# el operador (initialDelaySeconds=30, timeoutSeconds=5, failureThreshold=1) es mas corta que el arranque de
+# WCS en este entorno (~3 min con 2 CPU de limite) y mata el contenedor antes de que WebLogic escuche.
+# Verificado 2026-12-01: con estos valores server2 llega a 1/1 con 0 reinicios en ~3 min.
+# Valores elegidos por medicion local, sin respaldo en la doc oficial. Los campos existen en el CRD del
+# operador 4.2.9 (kubectl explain domain.spec.managedServers.serverPod.livenessProbe).
+# Un merge patch SUSTITUYE la lista managedServers completa: si se anaden mas entradas, van todas aqui.
+spec:
+  managedServers:
+  - serverName: wcsites-server2
+    serverPod:
+      livenessProbe:
+        initialDelaySeconds: 300
+        periodSeconds: 60
+        timeoutSeconds: 30
+        failureThreshold: 5

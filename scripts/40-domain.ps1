@@ -132,6 +132,12 @@ spec:
     Write-PocNote 'initContainer server-config-update anadido al Domain (el domain.yaml generado no lo trae)' 'create-domain.sh / R-09'
     Invoke-Wsl "kubectl -n $ns patch domain $uid --type merge --patch-file '$(ConvertTo-WslPath $patch)'"
 
+    # (6c) Liveness probe holgada para wcsites-server2. [PoC] La del operador (failureThreshold=1,
+    # timeout=5s) mata al 2.o managed durante el arranque (exit 137, bucle de reinicios). No afecta a N=1.
+    $liveness = Join-Path (Get-RepoRoot) 'config\wcsites\domain-server2-liveness-patch.yaml'
+    Write-PocNote 'liveness probe ampliada para wcsites-server2 (2.o managed)' 'docs/procedimiento.md (2 managed)'
+    Invoke-Wsl "kubectl -n $ns patch domain $uid --type merge --patch-file '$(ConvertTo-WslPath $liveness)'"
+
     # (7) Esperar Ready
     Write-Host "Esperando Admin y managed Ready (varios minutos)..."
     $deadline = (Get-Date).AddMinutes(60)
