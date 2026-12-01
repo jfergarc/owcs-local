@@ -100,13 +100,15 @@ Suma de `limits` del nodo: 7+7 (servidores) + 6 (BD) + ~0.6 (operador, Traefik) 
 
 Síntoma de falta de memoria: pods `OOMKilled`/`Evicted` o managed que no arranca (`kubectl -n wcsites-ns describe pod …`), y en la BD `ORA-04030`/salida del pod en `CrashLoopBackOff`. Ajuste, por orden: bajar heap en `javaOptions`, subir `memory` en `.wslconfig` (16–20 GB, R-08), o subir `limits` de la BD en `config/db/30-statefulset.yaml`.
 
-### Reinicio de un pod y datos (US2.2) — pendiente de ejecución (T030)
+### Reinicio de un pod y datos (US2.2) — **verificado en T030, 2026-12-01**
 
 ```powershell
 kubectl -n wcsites-ns delete pod <pod-managed>     # el operador lo recrea
-kubectl -n wcsites-ns get pods -w                  # esperar 1/1 Running
+kubectl -n wcsites-ns wait --for=condition=Ready pod/<pod-managed> --timeout=900s
 ./scripts/verify/check-domain.ps1
 ```
+
+Ejecutado sobre `wcsitesinfra-wcsites-server1`: borrado a las 13:05:55 UTC y `Ready` a las 13:08:23 UTC (**2 min 28 s**), con 0 reinicios del contenedor. `/var/lib/wcsites/domain` siguió en 1.2 GB y `check-domain.ps1` volvió a PASS (Admin + managed `1/1`, Domain `Available`, 8 esquemas `WCS`): el `domainHome` vive en el PV y el estado de negocio en la BD, así que el pod es desechable.
 
 PV perdido/corrupto: síntomas `pv-perms-fix` en `Failed`, `create-domain` que falla al encontrar `domainHome` inconsistente, o el Admin que no arranca por `config.xml` ausente. Acción: limpieza (ver "Limpieza") y recrear.
 
