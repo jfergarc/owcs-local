@@ -32,13 +32,10 @@ try {
     $script = @"
 rc=0
 echo "=== CREATE start"
-printf '%s
-%s
-' "`$SYS_PWD" "`$SCHEMA_PWD" | $rcuBin -silent -createRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix -useSamePasswordForAllSchemaUsers true -selectDependentsForComponents true $compArgs || rc=`$?
+printf '%s\n%s\n' "`$SYS_PWD" "`$SCHEMA_PWD" | $rcuBin -silent -createRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix -useSamePasswordForAllSchemaUsers true -selectDependentsForComponents true $compArgs || rc=`$?
 echo "=== CREATE rc=`$rc"
 if [ `$rc -eq 0 ]; then
-  printf '%s
-' "`$SYS_PWD" | $rcuBin -silent -dropRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix $compArgs
+  printf '%s\n' "`$SYS_PWD" | $rcuBin -silent -dropRepository -databaseType ORACLE -connectString $conn -dbUser sys -dbRole SYSDBA -schemaPrefix $tmpPrefix $compArgs
   echo "=== DROP rc=`$?"
 fi
 exit `$rc
