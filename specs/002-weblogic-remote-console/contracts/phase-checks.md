@@ -23,6 +23,8 @@ Sonda: desde la distro WSL2, al **IP del nodo** (origen no loopback), mismo path
 `wsl bash -lc "curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://<ip-del-nodo>:<Port>/management/weblogic/latest/domainRuntime"`
 (`<ip-del-nodo>` = `kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
 
+Origen de prueba: MUST ser distinto de **todas** las direcciones admitidas en el `IPAllowList`. Si la medida de R-03 (T051) mostró que el anfitrión aparece con la IP del nodo, medir desde otra interfaz (p. ej. la IP de la LAN de Windows hacia el nodo) y documentarlo. Si no hay ningún origen no admitido alcanzable, el bloque da FAIL «no comprobable» (nunca PASS).
+
 | Código | Significado | Resultado |
 |--------|-------------|-----------|
 | 403 | Denegado por el `IPAllowList` | PASS |
@@ -34,7 +36,7 @@ Sonda: desde la distro WSL2, al **IP del nodo** (origen no loopback), mismo path
 
 ## Bloque 3 — No regresión de rutas públicas (FR-008, SC-003)
 
-`/console` y `/sites/sitesconfigsetup` en `http://localhost:<Port>` MUST seguir devolviendo 2xx/3xx (mismo criterio que `check-ingress.ps1`, que se mantiene sin cambios). Si alguna cae a 404/4xx/5xx → FAIL con la ruta afectada.
+`/console`, `/sites/sitesconfigsetup` y el **login de Sites** (`/sites/`, sin `ERR_TOO_MANY_REDIRECTS`) en `http://localhost:<Port>` MUST seguir devolviendo 2xx/3xx (mismo criterio que `check-ingress.ps1`, que se mantiene sin cambios). Si alguna cae a 404/4xx/5xx → FAIL con la ruta afectada.
 
 ## Cadena y reinicio
 

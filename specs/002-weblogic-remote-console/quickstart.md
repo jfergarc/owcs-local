@@ -45,6 +45,7 @@ wsl.exe bash -lc "curl -s -o /dev/null -w '%{http_code}\n' http://$ip:<n>/manage
 # No regresión de rutas públicas (2xx/3xx)
 curl.exe -s -o NUL -w "%{http_code}\n" http://localhost:<n>/console
 curl.exe -s -o NUL -w "%{http_code}\n" http://localhost:<n>/sites/sitesconfigsetup
+curl.exe -s -o NUL -w "%{http_code}\n" -L http://localhost:<n>/sites/   # login de Sites, sin bucle
 ```
 
 ## 3. Instalar y conectar la consola (manual)
@@ -65,7 +66,7 @@ Esperado (P1/SC-001): el árbol del dominio muestra `adminserver` y el servidor 
 | 2 | Check aislado | `check-remote-console.ps1 -Port <n>` | `PASS remote-console: …401…` | SC-002 |
 | 3 | Cadena completa | `check-all.ps1 -Port <n>` | `PASS all: checks 1-6 en PASS` | SC-003 |
 | 4 | Filtro de origen | curl a la IP del nodo (paso 2) | 403 (y 401 desde `localhost`) | FR-004 |
-| 5 | Origen público intacto | curl a `/console` y `/sites/sitesconfigsetup` | 2xx/3xx | FR-008 |
+| 5 | Origen público intacto | curl a `/console`, `/sites/sitesconfigsetup` y `/sites/` (login) | 2xx/3xx, sin bucle de redirecciones | FR-008 |
 | 6 | Dominio detenido | `owcs.ps1 -Action stop`; `check-remote-console.ps1 -Port <n>` | FAIL con detalle (502/503/504 → dominio detenido); `/console` y `/sites/*` siguen en 2xx/3xx | FR-012/SC-002 |
 | 7 | Cambio reversible desde la consola | Editar la descripción de un servidor y confirmar; refrescar | El cambio persiste tras refrescar | User Story 2 |
 | 8 | Operación no soportada | Intentar cambiar `serverStartPolicy`/réplicas desde la consola | El operador revierte al reconciliar; queda documentado en `docs/remote-console.md` y en el registro de `docs/procedimiento.md` | FR-009/FR-013 |
