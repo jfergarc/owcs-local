@@ -75,6 +75,10 @@ scripts\40-domain.ps1
 # 3) Acceso (US3)
 scripts\50-ingress.ps1 -Port 80 -UseK3sTraefik
 
+# 3b) Administración remota (feature 002): ruta /management con filtro de origen [PoC]
+scripts\55-remote-console.ps1 -Port 80
+# Consola de escritorio WebLogic Remote Console 3.0.7: ver docs/remote-console.md
+
 # 4) Configuración de Sites (manual, objetivo < 10 min)
 #    Seguir scripts\60-sites-config.md y validar con:
 scripts\verify\check-sites-config.ps1 -Port 80
@@ -89,7 +93,7 @@ Acceso desde Windows: **`http://localhost/console`** y `http://localhost/sites/s
 ## 4. Verificación de la entrega
 
 ```powershell
-scripts\verify\check-all.ps1 -Port 80      # checks 1–5 (cluster, operator, database, domain, ingress)
+scripts\verify\check-all.ps1 -Port 80      # checks 1–6 (cluster, operator, database, domain, ingress, remote-console)
 ```
 
 Criterios de aceptación:
@@ -108,6 +112,7 @@ scripts\verify\check-all.ps1 -VerifySeed  # el registro debe seguir ahí
 
 ## 5. Limitaciones conocidas (a fecha 2026-12-01)
 
+- **Remote Console (feature 002)**: T056 (instalacion y conexion manual de la consola de escritorio) y T058 (efecto real de operaciones de ciclo de vida desde la consola) **pendientes de ejecucion manual**. HTTP sin cifrar y filtro de origen en el punto de entrada: `[PoC]`, ver `docs/remote-console.md`.
 - **T043 pendiente**: la limpieza total + reinstalación completa desde cero no está ejecutada, así que la reproducibilidad end-to-end (SC-005) y el tiempo objetivo ≤ 4 h sin descargas (SC-001) **no están medidos**. Es la prueba natural para quien reciba la instalación.
 - **T039 pendiente**: tras `clean.ps1 -Level Partial`, recrear el dominio choca con los esquemas RCU y el `domainHome` existentes; el comportamiento requiere decisión del usuario.
 - **Sites (paso 4) es manual**: `60-sites-config.md` no es script y `check-sites-config.ps1` pide confirmaciones interactivas.

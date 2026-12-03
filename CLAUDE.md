@@ -17,11 +17,12 @@ scripts\20-operator.ps1
 scripts\30-database.ps1 [-SkipRcuValidation]
 scripts\40-domain.ps1
 scripts\50-ingress.ps1 -Port <n> [-UseK3sTraefik]
+scripts\55-remote-console.ps1 -Port <n> [-ExtraSourceRange <ip>/32] [-SkipOriginFilter]   # ruta /management (feature 002)
 scripts\owcs.ps1 -Action start|stop|status [-Replicas 1|2] [-WithDb] [-TimeoutMinutes n]  # dia a dia: arranca/para sin borrar nada
 scripts\clean.ps1 -Level Partial|Total [-Force]       # Total es destructivo (pide 'BORRAR TODO')
 
 scripts\verify\check-<fase>.ps1                      # un check suelto (cluster|operator|database|domain|ingress|sites-config|clean|hygiene)
-scripts\verify\check-all.ps1 [-Port n] [-Seed|-VerifySeed]  # checks 1-5; -Seed/-VerifySeed prueban persistencia de BD tras reinicio
+scripts\verify\check-all.ps1 [-Port n] [-Seed|-VerifySeed]  # checks 1-6 (6 = remote-console); -Seed/-VerifySeed prueban persistencia de BD tras reinicio
 ```
 
 `60-sites-config.md` es guía manual (sitesconfigsetup), no script. Interfaz completa: `specs/001-owcs-14c-k8s-local/contracts/scripts-cli.md` y `phase-checks.md`.

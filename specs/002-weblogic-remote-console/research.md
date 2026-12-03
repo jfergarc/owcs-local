@@ -48,3 +48,16 @@ Fuente base: repositorio oficial `oracle/weblogic-remote-console` (release `v3.0
 | `TODO(RCSRCIP)` | Dirección de origen que ve Traefik desde el Windows anfitrión | `X-Forwarded-For` de la ruta pública; fijar la lista del `IPAllowList` y registrarla (R-03) |
 | `TODO(RCOPS)` | Efecto real de una operación de ciclo de vida desde la consola | Prueba manual + registro en `docs/procedimiento.md` (R-07) |
 | `TODO(RCPORT)` | Puerto del punto de entrada usado en la fase | El mismo que `50-ingress.ps1 -Port` (001 R-07: 80 con el Traefik de k3s) |
+
+## Cierres en implementación (2026-12-03)
+
+Valores medidos en este equipo; sustituyen a las hipótesis de R-02/R-03 donde difieren.
+
+| Id | Valor medido | Corrección frente al diseño |
+|----|--------------|-----------------------------|
+| `TODO(RC401)` | Anónimo `GET /management/weblogic/latest/domainRuntime` = **401**, `Www-Authenticate: Basic realm="weblogic"`, sin `Rewrite` | Ninguna |
+| `TODO(RCSRCIP)` | Origen que ve Traefik para `localhost:80` = **10.42.0.52**, IP del pod `svclb-traefik` (klipper hostPort, SNAT). Origen no admitido de prueba: IPv4 LAN del anfitrión (403) | `X-Forwarded-For` no aparece en la respuesta: medida hecha con `IPAllowList` temporal. `127.0.0.1/32` no es el origen real: `55` admite las IP de los pods svclb-traefik (recalculadas en cada ejecución) |
+| `TODO(RCOPS)` | Pendiente de prueba manual con la consola (T058) | — |
+| `TODO(RCPORT)` | **80** (hostPort del Traefik de k3s) | Ninguna |
+
+Otros hallazgos: `kubectl get middleware` resuelve a `traefik.containo.us` (vacío); el middleware `custom-header` del chart es `traefik.io/v1alpha1` (referencia `wcsites-ns-custom-header@kubernetescrd`). Con el dominio parado Traefik responde 404 a `/management`, `/console` y `/sites/*` (no 502/503/504).

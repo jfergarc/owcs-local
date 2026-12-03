@@ -27,6 +27,12 @@ try {
         Invoke-Quiet kubectl -n $ns delete job --all --ignore-not-found | Out-Null
         Invoke-Quiet kubectl -n $ns delete pod pv-perms-fix rcu-validate --ignore-not-found | Out-Null
     }
+    # [PoC] feature 002: la ruta /management (Ingress + Middleware propios) referencia un middleware que crea el chart;
+    # se borra ANTES de desinstalar el chart para no dejar el router de Traefik en error (FR-011).
+    if ($nsExists) {
+        Invoke-Quiet kubectl -n $ns delete ingress "$uid-remote-console" --ignore-not-found | Out-Null
+        Invoke-Quiet kubectl -n $ns delete middlewares.traefik.io "$uid-remote-console-allow-local" --ignore-not-found | Out-Null
+    }
     if (Get-Command helm -ErrorAction SilentlyContinue) {
         foreach ($rel in @(@("$uid-ingress", $ns), @('traefik', 'traefik'))) {
             if (Invoke-Quiet helm list -n $rel[1] -q | Where-Object { $_ -eq $rel[0] }) {

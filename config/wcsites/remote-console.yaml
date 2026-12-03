@@ -1,0 +1,46 @@
+# Ruta de administracion remota (feature 002, WebLogic Remote Console de escritorio).
+# Plantilla renderizada por scripts\55-remote-console.ps1 con Get-RenderedYaml (claves de Tokens SIN guiones bajos).
+# Fuentes: specs/002-weblogic-remote-console/contracts/manifests.md y research.md R-02/R-03/R-04.
+#
+# [PoC] Ruta /management publicada en el punto de entrada HTTP (sin TLS) por el Ingress propio, NO en el chart
+#       ingress-per-domain (que no expone /management). Filtro de origen con IPAllowList en este Ingress solamente.
+#       Doc: Traefik 2.11 "IPAllowList" y "Kubernetes Ingress" (annotation router.middlewares).
+#
+# Referencia de middleware en la annotation: <namespace>-<metadata.name>@kubernetescrd.
+# El Middleware propio es __DOMAIN_UID__-remote-console-allow-local en __WCSITES_NS__ => __WCSITES_NS__-__DOMAIN_UID__-remote-console-allow-local@kubernetescrd.
+# custom-header lo crea el chart ingress-per-domain (wcsites-ns/custom-header, traefik.io/v1alpha1).
+#
+# Sin secretos (FR-006). Sin TLS, sin Rewrite (R-02, R-04).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: __DOMAIN_UID__-remote-console-allow-local
+  namespace: __WCSITES_NS__
+  labels:
+    weblogic.resourceVersion: domain-v2
+spec:
+  ipAllowList:
+    # Solo /32: nunca rangos de red (0.0.0.0/0, /24 de la LAN). Lo calcula 55-remote-console.ps1 (R-03).
+    sourceRange: [__ALLOWED_SOURCES__]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: __DOMAIN_UID__-remote-console
+  namespace: __WCSITES_NS__
+  labels:
+    weblogic.resourceVersion: domain-v2
+  annotations:
+    kubernetes.io/ingress.class: 'traefik'
+    traefik.ingress.kubernetes.io/router.middlewares: '__WCSITES_NS__-__DOMAIN_UID__-remote-console-allow-local@kubernetescrd,__WCSITES_NS__-custom-header@kubernetescrd'
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /management
+        pathType: ImplementationSpecific
+        backend:
+          service:
+            name: __DOMAIN_UID__-__ADMIN_SERVER_NAME__
+            port:
+              number: __ADMIN_PORT__

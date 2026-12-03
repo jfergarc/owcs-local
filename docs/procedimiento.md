@@ -232,3 +232,17 @@ Persistencia (FR-003) con centinela:
 ```
 
 Reconstrucción completa: `clean.ps1 -Level Total` → `00-prereqs` → `10-cluster` → `20-operator` → `30-database` → `40-domain` → `50-ingress -Port <n>` → seguir `60-sites-config.md`. Tiempo objetivo ≤ 4 h sin descargas (SC-001) — **medición pendiente (T043)**.
+
+## Administración remota (WebLogic Remote Console) — feature 002
+
+Medidas del 2026-12-03 en este equipo (T051, T060, T063). Sin credenciales en ningún paso.
+
+- **Código anónimo** de `GET /management/weblogic/latest/domainRuntime` = **401** (`Www-Authenticate: Basic realm="weblogic"`), sin `Rewrite`. Cierra `TODO(RC401)`.
+- **Origen que ve Traefik** (`TODO(RCSRCIP)`): `X-Forwarded-For` no sirve, la respuesta no lo devuelve. Medido por sondeo con un `IPAllowList` temporal: el acceso a `localhost:80` (Windows y WSL2) llega con origen **10.42.0.52**, IP del pod `svclb-traefik` (klipper publica el hostPort y hace SNAT). `127.0.0.1/32` no es el origen real; `55-remote-console.ps1` admite las IP de los pods `svclb-traefik` (`[PoC]`) más `-ExtraSourceRange`.
+- **Origen no admitido**: `http://192.168.68.52:80` (IPv4 LAN del anfitrión) da **403** con esa lista y 401 con `0.0.0.0/0` (sonda temporal, ya retirada). El nodo `192.168.127.2` no responde desde WSL2 (000); por eso el bloque 2 del check usa la IPv4 LAN del anfitrión.
+- **Riesgo**: la IP del pod `svclb-traefik` cambia si el pod se recrea. `55` la recalcula al ejecutarse; si no se vuelve a ejecutar, `check-remote-console` da FAIL (403 en localhost).
+- **Dominio parado** (`owcs.ps1 -Action stop`, T063a): `/management`, `/console` y `/sites/*` responden **404** (Traefik retira las rutas cuyo servicio no tiene endpoints); no aparece 502/503/504. El check da FAIL en el bloque 1 («dominio detenido: el AdminServer no tiene endpoints») y en el bloque 3 («ruta publica afectada»). **Desviación** frente a `phase-checks.md` (que esperaba 2xx/3xx en el bloque 3 con el dominio parado): decisión pendiente.
+- Tras `owcs.ps1 -Action start` (AdminServer y managed `1/1`), `check-all.ps1 -Port 80` → `PASS all: checks 1-6 en PASS`.
+- **Middleware de Traefik**: `kubectl get middleware` resuelve al grupo `traefik.containo.us` (vacío). Los middlewares del chart (`custom-header`) y el propio son `traefik.io/v1alpha1` → el script usa `middlewares.traefik.io` explícito. Referencia en la annotation: `wcsites-ns-wcsitesinfra-remote-console-allow-local@kubernetescrd`.
+- **No ejecutado**: `clean.ps1 -Level Partial` (T063b): destruye el dominio; pendiente de confirmación. La limpieza del Ingress y el Middleware propios (T062) está en el script pero sin prueba en vivo.
+- **Pendiente manual**: T056 (instalar la consola y conectar), T058 (efecto de operaciones de ciclo de vida desde la consola), T066 (quickstart completo).

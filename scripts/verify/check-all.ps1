@@ -5,7 +5,7 @@
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\lib\common.ps1')
-# Check transversal (SC-003): checks 1-5 en orden. -Seed / -VerifySeed comprueban persistencia de la BD (FR-003).
+# Check transversal (SC-003): checks 1-6 en orden. -Seed / -VerifySeed comprueban persistencia de la BD (FR-003).
 $phase = 'all'
 try {
     $v = Read-VersionsEnv -Require @('DB_NS', 'DB_SERVICE')
@@ -29,13 +29,16 @@ try {
         @('check-database.ps1', @('-SkipRcuValidation')),
         @('check-domain.ps1', @())
     )
-    if ($Port) { $checks += , @('check-ingress.ps1', @('-Port', "$Port")) }
+    if ($Port) {
+        $checks += , @('check-ingress.ps1', @('-Port', "$Port"))
+        $checks += , @('check-remote-console.ps1', @('-Port', "$Port"))
+    }
     foreach ($c in $checks) {
         $ok = Test-ChildCheck -Script (Join-Path $PSScriptRoot $c[0]) -Arguments $c[1]
         if (-not $ok) { Write-CheckResult $phase FAIL "falló $($c[0])" }
     }
-    if (-not $Port) { Write-Host 'Aviso: sin -Port no se comprueba el ingress (check 5).' }
-    $tail = if ($Port) { 'checks 1-5 en PASS' } else { 'checks 1-4 en PASS' }
+    if (-not $Port) { Write-Host 'Aviso: sin -Port no se comprueba el ingress (check 5) ni remote-console (check 6).' }
+    $tail = if ($Port) { 'checks 1-6 en PASS' } else { 'checks 1-4 en PASS' }
     Write-CheckResult $phase PASS $tail
 } catch {
     Write-CheckResult $phase FAIL $_.Exception.Message
