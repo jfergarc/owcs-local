@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Qué es
 
-Procedimiento reproducible (PoC) para desplegar **Oracle WebCenter Sites 14.1.2 (14c) sobre Kubernetes local** (Rancher Desktop / k3s en WSL2, Windows 11) con WebLogic Kubernetes Operator y Oracle DB Free en un StatefulSet. Son scripts PowerShell 5.1 + YAML + docs; no hay build ni tests unitarios. Contenido en español; mantener español. Spec Kit activo (`.specify/`, `specs/001-owcs-14c-k8s-local/`): ciclo `/speckit-specify` → `plan` → `tasks` → `implement`. `tasks.md` (T0xx) es la referencia de estado; los IDs T0xx se citan en comentarios y docs.
+Procedimiento reproducible (PoC) para desplegar **Oracle WebCenter Sites 14.1.2 (14c) sobre Kubernetes local** (Rancher Desktop / k3s en WSL2, Windows 11) con WebLogic Kubernetes Operator y Oracle DB Free en un StatefulSet. Son scripts PowerShell 5.1 + YAML + docs; no hay build ni tests unitarios. Contenido en español; mantener español. Repo **público** `github.com/jfergarc/owcs-local` (rama `main`), árbol de trabajo `C:\owcs-local`: nada de secretos, rutas personales ni nombres de cliente puede entrar aquí. Spec Kit activo (`.specify/`, `specs/001-owcs-14c-k8s-local/`): ciclo `/speckit-specify` → `plan` → `tasks` → `implement`. `tasks.md` (T0xx) es la referencia de estado; los IDs T0xx se citan en comentarios y docs.
 
 ## Comandos
 
@@ -16,7 +16,8 @@ scripts\10-cluster.ps1
 scripts\20-operator.ps1
 scripts\30-database.ps1 [-SkipRcuValidation]
 scripts\40-domain.ps1
-scripts\50-ingress.ps1 -Port <n>
+scripts\50-ingress.ps1 -Port <n> [-UseK3sTraefik]
+scripts\owcs.ps1 -Action start|stop|status [-Replicas 1|2] [-WithDb] [-TimeoutMinutes n]  # dia a dia: arranca/para sin borrar nada
 scripts\clean.ps1 -Level Partial|Total [-Force]       # Total es destructivo (pide 'BORRAR TODO')
 
 scripts\verify\check-<fase>.ps1                      # un check suelto (cluster|operator|database|domain|ingress|sites-config|clean|hygiene)
@@ -32,6 +33,7 @@ scripts\verify\check-all.ps1 [-Port n] [-Seed|-VerifySeed]  # checks 1-5; -Seed/
 - Los scripts oficiales de Oracle (`create-domain.sh`, `create-pv-pvc.sh`, `create-rcu-credentials.sh`) corren **dentro de WSL2** (distro `rancher-desktop`, Alpine/BusyBox) sobre el clon de `oracle/fmw-kubernetes` en `$WORKDIR` (ruta Linux, no `/mnt/c`). `00-prereqs.ps1` instala `bash` + `coreutils` y arregla DNS de forma idempotente. `config/wcsites/*.yaml` son los inputs de esos scripts; `config/db/` son manifiestos de la BD (namespace, PVC, servicio, StatefulSet con initContainer `fix-perms`).
 - `40-domain.ps1` **inyecta el initContainer `server-config-update`** en el `Domain` (el `domain.yaml` generado no lo trae; su `sed` no surte efecto en la ref clonada): resuelve los marcadores de `cas.properties`/`customBeans.xml`/`wcs_properties_bootstrap.ini` y, tras el script oficial, fija el **CAS interno** (`oracle.wcsites.cas.hostnameLocal/portnumberLocal` → `wcsites.cas.internal.url`) al propio pod (`<pod>:7103`). Sin eso, la validación del ticket CAS (llamada servidor-a-servidor a `/cas/proxyValidate`) apunta a `localhost:80` dentro del pod y el login entra en bucle (`ERR_TOO_MANY_REDIRECTS`). El CAS **público** sigue en `localhost:80` (T049, ver `docs/procedimiento.md`).
 - Acceso desde Windows: `http://localhost/…` (hostPort 80 del Traefik de k3s; el NodePort del Service no es alcanzable).
+- **1 réplica managed por defecto** (`initialManagedServerReplicas: 1`). Pasar a 2 con `owcs.ps1 start -Replicas 2` (o `kubectl scale cluster wcsitesinfra-wcsites-cluster --replicas=2`) exige `config/wcsites/domain-server2-liveness-patch.yaml` — la liveness que genera el operador es más corta que el arranque de WCS y `wcsites-server2` se reinicia en bucle (exit 137); `40-domain.ps1` (paso 6c) la aplica solo a ese servidor. Con 2 managed los `requests` del nodo rondan el 90 % y el CAS interno apunta al propio pod, así que un ticket emitido por un servidor y validado por el otro puede reabrir el bucle `ERR_TOO_MANY_REDIRECTS` (**sin validar**; `60-sites-config.md` asume N=1). Ver `docs/procedimiento.md`.
 - Namespaces: `operator-ns`, `wcsites-ns`, `db-ns`; `DOMAIN_UID=wcsitesinfra`.
 - Gitignored/generado: `secrets/` (plantillas en `config/secrets.example/`), `config/*.local` (p. ej. `workdir.local`), `out/`, `domain.yaml`, `*.log`. Nunca commitear secretos ni imprimir contraseñas.
 - `docs/procedimiento.md` = procedimiento + registro de compatibilidad/hallazgos por fase; actualizarlo al cerrar cada tarea.
