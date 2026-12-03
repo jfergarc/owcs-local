@@ -25,12 +25,11 @@ Sin estos requisitos el despliegue falla; no hay atajo.
 ### 2.1 Lo que viaja por Git (todo lo demás)
 
 ```powershell
-git clone https://github.com/jfergarc/NuevoDEO.git
-cd NuevoDEO\owcs-local
-git checkout 001-owcs-14c-k8s-local
+git clone https://github.com/jfergarc/owcs-local.git
+cd owcs-local
 ```
 
-`owcs-local` es una **subcarpeta** del repo `NuevoDEO` (no un submódulo); el repo contiene además documentación de otro proyecto, ajena a este despliegue.
+Este repositorio contiene únicamente el procedimiento PoC de WebCenter Sites 14.1.2 sobre Kubernetes local.
 
 ### 2.2 Lo que NO viaja por Git y hay que pasar aparte
 

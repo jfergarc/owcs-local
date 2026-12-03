@@ -144,4 +144,4 @@ Como miembro del equipo, quiero poder destruir y volver a crear el entorno compl
 - Ingress: Traefik (el incluido en k3s), accesible por `localhost:<puerto>`; NGINX es alternativa soportada pero fuera del alcance por defecto.
 - Uso exclusivo de un usuario en local, para pruebas de viabilidad; sin alta disponibilidad, sin requisitos de rendimiento ni de seguridad de producción.
 - Existe acceso a container-registry.oracle.com con licencia aceptada y, si procede, proxy corporativo configurable.
-- Quedan fuera de alcance: sitios de ejemplo, despliegue en producción, integración con sistemas externos (SSO, CDN), migración de contenidos y carga de las HdU del repo `NuevoDEO`.
+- Quedan fuera de alcance: sitios de ejemplo, despliegue en producción, integración con sistemas externos (SSO, CDN), migración de contenidos y carga de los contenidos del proyecto origen.

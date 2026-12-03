@@ -42,9 +42,5 @@ scripts\verify\check-all.ps1 [-Port n] [-Seed|-VerifySeed]  # checks 1-5; -Seed/
 - DB fijada en **23ai Free 23.6.0.0** (fallback FR-005): 26ai Free (23.26.4.0) fue rechazada por el RCU de la imagen WCS 14.1.2. Referencias antiguas a "DB 26" son obsoletas.
 - Scripts idempotentes cuando sea posible; mensajes en español; cada script informa cita de doc oficial y `[PoC]`.
 - `Get-RenderedYaml -Path -Tokens` sustituye `__CLAVE__` por `Tokens['CLAVE']` (clave **sin** los guiones bajos; p. ej. `IMAGE`, no `__IMAGE__`); quien renderiza debe fallar si queda algún `__TOKEN__`, no aplicar un parche a medias.
-- Git: commit y push al cerrar cada hito (T0xx), sin preguntar. Rama de trabajo `001-owcs-14c-k8s-local`; principal `master`.
+- Git: commit y push al cerrar cada hito (T0xx), sin preguntar. Rama principal `main`.
 - Entorno WSL2: bash/DNS de la distro `rancher-desktop` pueden perderse al reiniciar WSL/Rancher Desktop; reejecutar `00-prereqs.ps1`.
-
-## Repo padre
-
-`C:\NuevoDEO\CLAUDE.md` describe el repo de documentación EP04.01 (Confluence), distinto de este proyecto.
