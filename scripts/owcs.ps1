@@ -1,6 +1,6 @@
 ﻿param(
     [Parameter(Mandatory)][ValidateSet('start', 'stop', 'status')][string]$Action,
-    [ValidateRange(1, 2)][int]$Replicas,
+    [ValidateRange(1, 2)][int]$Replicas = 1,
     [switch]$WithDb,
     [int]$TimeoutMinutes = 20
 )
@@ -9,7 +9,9 @@ $ErrorActionPreference = 'Stop'
 # Arranque/parada rápidos de OWCS sin borrar nada (datos, PV/PVC y BD se conservan).
 # Mecanismo: spec.serverStartPolicy del Domain (Never/IfNeeded), gestionado por el operador.
 # ref: https://oracle.github.io/weblogic-kubernetes-operator/managing-domains/domain-lifecycle/startup/
-#   start  : arranca la BD si está parada, pone IfNeeded y espera Admin + managed 1/1. -Replicas 1|2 ajusta el cluster.
+#   start  : arranca la BD si está parada, fija el cluster a -Replicas (por defecto 1), pone IfNeeded y espera
+#            Admin + managed 1/1. [PoC] 1 managed por defecto: con 2 la máquina de 32 GB se satura (requests ~90 %).
+#            -Replicas 2 solo bajo petición expresa.
 #   stop   : pone Never y espera a que no quede ningún pod de servidor. -WithDb además para la BD (libera RAM).
 #   status : muestra política, réplicas, pods y BD (solo lectura).
 # [PoC] El operador tarda 1-2 min en reaccionar a cada cambio; el script solo espera, no reintenta parches.
@@ -98,8 +100,14 @@ try {
                     @{ Done = (Get-DbReady -Ns $dbNs); Text = 'BD arrancando' }
                 }
             }
-            if ($PSBoundParameters.ContainsKey('Replicas')) {
-                Write-Host "Ajustando el cluster a $Replicas réplica(s)..."
+            # Siempre se fija el cluster a $Replicas (1 por defecto): si antes se escaló a 2, el arranque
+            # no debe heredarlo y saturar la máquina.
+            if ($Replicas -gt 1) {
+                Write-Warning "Arrancando con $Replicas managed: los requests del nodo rondan el 90 % y la máquina puede saturarse. CAS con N>1 sin validar (ver docs/procedimiento.md)."
+            }
+            $current = Invoke-Kubectl -n $ns get cluster $cluster -o jsonpath='{.spec.replicas}'
+            if ("$current" -ne "$Replicas") {
+                Write-Host "Ajustando el cluster de $current a $Replicas réplica(s)..."
                 Invoke-Kubectl -n $ns scale cluster $cluster --replicas=$Replicas | Out-Null
             }
             $target = [int](Invoke-Kubectl -n $ns get cluster $cluster -o jsonpath='{.spec.replicas}')

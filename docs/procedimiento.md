@@ -116,10 +116,11 @@ Observado en T029 (2026-12-01): al reiniciar el pod de la BD (`kubectl apply` de
 
 ### Segundo servidor gestionado (2 réplicas) — **verificado 2026-12-01**
 
-`[PoC]` El cluster arranca con 1 réplica (`initialManagedServerReplicas: 1`). Para pasar a 2:
+`[PoC]` El cluster arranca con 1 réplica (`initialManagedServerReplicas: 1`) y **ese es el modo de trabajo por defecto**: con 2 managed la máquina de 32 GB se satura (decisión del usuario, 2026-12-11). `owcs.ps1 start` vuelve a fijar 1 réplica salvo `-Replicas 2`. Solo para probar 2 managed:
 
 ```powershell
-kubectl -n wcsites-ns scale cluster wcsitesinfra-wcsites-cluster --replicas=2
+.\scripts\owcs.ps1 start -Replicas 2
+# o: kubectl -n wcsites-ns scale cluster wcsitesinfra-wcsites-cluster --replicas=2
 ```
 
 Hallazgos (no hay respaldo en la doc oficial; medidos en este entorno):
@@ -209,9 +210,11 @@ Sin borrar nada (datos, PV/PVC y BD se conservan). Cambia `spec.serverStartPolic
 .\scripts\owcs.ps1 status                    # política, réplicas, pods y BD (solo lectura)
 .\scripts\owcs.ps1 stop                      # para Admin y managed; la BD sigue arriba
 .\scripts\owcs.ps1 stop -WithDb              # además para la BD (libera RAM)
-.\scripts\owcs.ps1 start                     # arranca la BD si estaba parada y el dominio, con las réplicas actuales
-.\scripts\owcs.ps1 start -Replicas 1         # idem, fijando el cluster a 1 (o 2) managed
+.\scripts\owcs.ps1 start                     # arranca la BD si estaba parada y el dominio con 1 managed (por defecto)
+.\scripts\owcs.ps1 start -Replicas 2         # solo bajo petición expresa: 2 managed (satura la máquina de 32 GB)
 ```
+
+- `[PoC]` **1 managed por defecto** (decisión del usuario, 2026-12-11): con 2 managed la máquina colapsa. `start` fija siempre el cluster a `-Replicas` (1 si no se indica), aunque antes se hubiera escalado a 2 a mano.
 
 - `[PoC]` El operador tarda 1–2 min en reaccionar y el arranque completo varios minutos; el script espera hasta `-TimeoutMinutes` (20 por defecto) y falla con `FAIL owcs: ...` si se agota. No reintenta parches.
 - `[PoC]` Con `-WithDb` en `stop`, el siguiente `start` arranca primero la BD y espera a `Ready`; el orden BD → dominio es obligatorio.
