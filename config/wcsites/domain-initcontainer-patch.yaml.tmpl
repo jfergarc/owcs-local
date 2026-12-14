@@ -29,6 +29,15 @@ spec:
         # ERR_TOO_MANY_REDIRECTS. Se apunta el CAS interno al propio pod (el CAS va en el propio servidor
         # gestionado: cas.server.name=http://<pod>:7103) sin tocar el CAS publico
         # (oracle.wcsites.cas.hostname/portnumber=localhost:80), que es el que usa el navegador.
+        # [PoC] (T049b) wcsconfig esta en el volumen COMPARTIDO por Admin y managed: si el initContainer del
+        # Admin tambien fijara el CAS interno, al reiniciarse el Admin (despues del managed) lo pisaria con
+        # http://<admin>:7103/cas, donde no escucha nada (Connection refused) y el login volveria al bucle
+        # ERR_TOO_MANY_REDIRECTS. Solo el servidor gestionado (que aloja el CAS) lo fija.
+        if [ "${HOSTNAME}" = "${DOMAIN_UID}-${ADMIN_SERVER_NAME}" ]; then
+          echo "[PoC] Admin: CAS interno sin tocar (lo fija el managed)"
+          exit 0
+        fi
+
         WCS_CONFIG="__DOMAIN_HOME__/config/fmwconfig/wcsconfig"
         DOMAIN_ROOT="$(dirname "$(dirname "__DOMAIN_HOME__")")"
         CAS_HOST="${HOSTNAME}"
